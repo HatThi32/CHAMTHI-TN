@@ -2506,9 +2506,12 @@ function xdHeadInfo(lines){const I={left:[],name:'',year:'',subj:'',time:''};
 const wr=(t,{b=false,i=false,sz=STD.sz,caps=false}={})=>`<w:r><w:rPr><w:rFonts w:ascii="${STD.font}" w:hAnsi="${STD.font}" w:cs="${STD.font}"/>${b?'<w:b/>':''}${i?'<w:i/>':''}${caps?'<w:caps/>':''}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr><w:t xml:space="preserve">${xesc(t)}</w:t></w:r>`;
 const wfld=(instr,sz=STD.sz,b=false,i=false)=>`<w:fldSimple w:instr=" ${instr} "><w:r><w:rPr><w:rFonts w:ascii="${STD.font}" w:hAnsi="${STD.font}"/>${b?'<w:b/>':''}${i?'<w:i/>':''}<w:sz w:val="${sz}"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple>`;
 const wp=(runs,{jc='left',before=0,after=0,keep=false}={})=>`<w:p><w:pPr>${keep?'<w:keepNext/>':''}<w:spacing w:before="${before}" w:after="${after}" w:line="240" w:lineRule="auto"/><w:jc w:val="${jc}"/></w:pPr>${runs}</w:p>`;
+// Tên trường, tổ do giáo viên đặt (nhớ trong máy); mặc định của trường THPT Thanh Khê
+const XD_LEFT_DEF='TRƯỜNG THPT THANH KHÊ\nTỔ: TOÁN - TIN';
+function xdLeftLines(){let v=null;try{v=localStorage.getItem('ct_xdLeft');}catch(e){}if(v==null)v=XD_LEFT_DEF;return v.split(/\n/).map(t=>t.replace(/\s+/g,' ').trim()).filter(Boolean).slice(0,3);}
 function xdHeaderXml(I,code,{noTable=false}={}){
- const L=I.left.length?I.left:['TRƯỜNG ................................'];
- const left=L.map((t,i)=>wp(wr(t.toUpperCase(),{b:i===L.length-1,sz:24}),{jc:'center'})).join('')+wp(wr('(Đề có ',{i:true})+wfld('NUMPAGES',24,false,true)+wr(' trang)',{i:true}),{jc:'center',before:60});
+ const own=xdLeftLines(),L=own.length?own:I.left.length?I.left:['TRƯỜNG ................................'];
+ const left=L.map((t,i)=>wp(wr(t.toUpperCase(),{b:true,sz:24}),{jc:'center'})).join('')+wp(wr('(Đề có ',{i:true})+wfld('NUMPAGES',24,false,true)+wr(' trang)',{i:true}),{jc:'center',before:60});
  const right=wp(wr(I.name||'ĐỀ KIỂM TRA',{b:true}),{jc:'center'})+(I.year?wp(wr(I.year,{b:true}),{jc:'center'}):'')+wp(wr('Môn: '+(I.subj||'..........').toUpperCase(),{b:true}),{jc:'center'})+wp(wr((I.time||'Thời gian làm bài: ...... phút')+', không kể thời gian phát đề',{i:true,sz:22}),{jc:'center'});
  const cell=(w,inner,border)=>`<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${border?'<w:tcBorders><w:top w:val="single" w:sz="8"/><w:left w:val="single" w:sz="8"/><w:bottom w:val="single" w:sz="8"/><w:right w:val="single" w:sz="8"/></w:tcBorders>':''}<w:vAlign w:val="center"/></w:tcPr>${inner}</w:tc>`;
  const tbl=(ws,cells)=>`<w:tbl><w:tblPr><w:tblW w:w="${STD.tw}" w:type="dxa"/><w:tblBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="40" w:type="dxa"/><w:right w:w="40" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${ws.map(w=>`<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid><w:tr>${cells}</w:tr></w:tbl>`;
@@ -2936,6 +2939,9 @@ V.shuffle=async()=>{
   <label class="row ck"><input type="checkbox" id="xdQs" checked><span>Đảo thứ tự câu trong từng phần</span></label>
   <label class="row ck"><input type="checkbox" id="xdOpts" checked><span>Đảo phương án A, B, C, D <span class="note">(câu có "Cả A và B…", "Tất cả…" tự giữ nguyên)</span></span></label>
   <label class="row ck"><input type="checkbox" id="xdStms" ${XDS.ext==='pdf'?'disabled':'checked'}><span>Đảo ý a, b, c, d của câu Đúng/Sai ${XDS.ext==='pdf'?'<span class="note">(đề PDF giữ nguyên thứ tự ý)</span>':''}</span></label></div>
+ <div class="card"><div class="lbl">Tên trường, tổ in ở góc trái đầu đề</div>
+  <textarea class="in" id="xdLeft" rows="2" aria-label="Tên trường và tổ, mỗi dòng một mục">${esc(xdLeftLines().join('\n'))}</textarea>
+  <div class="note">Mỗi dòng một mục, app nhớ cho các lần xáo sau. Xoá trống thì dùng thông tin có trong đề gốc.</div></div>
  <div class="card"><div class="lbl">Phiếu trả lời chèn vào đề</div>
   ${defT?`<div class="okbox" id="xdAuto">App tự chọn <b>Mẫu ${TPLS[defT].code} · ${esc(TPLS[defT].short)}</b>: vừa đủ ${[cnt[0]?cnt[0]+' câu Phần I':'',cnt[1]?cnt[1]+' câu Phần II':'',cnt[2]?cnt[2]+' câu Phần III':''].filter(Boolean).join(', ')} của đề và tốn ít giấy nhất. Mỗi mã đề được gắn phiếu đã tô sẵn mã đề.</div>`:''}
   <label class="f">Muốn dùng mẫu khác thì chọn ở đây<select class="in" id="xdTpl" aria-label="Mẫu phiếu trả lời">${OWN_IDS.map(id=>`<option value="${id}"${id===defT?' selected':''}${fits(id)?'':' disabled'}>Mẫu ${TPLS[id].code} · ${esc(TPLS[id].short)}${id===defT?' (nên dùng)':fits(id)?'':' (không đủ ô)'}</option>`).join('')}<option value="">Không chèn phiếu</option></select></label>
@@ -2950,6 +2956,7 @@ V.shuffle=async()=>{
   const sel=$('#xdTpl');const syncPos=()=>{const t=sel.value;$('#xdPosNote').textContent=!t?'':!smallF(lay(t).F)?'Phiếu này cao gần trọn trang A4 nên đặt thành trang 1, câu hỏi bắt đầu từ trang 2.':'Phiếu gọn: đặt ở phần trên trang 1, ngay dưới tiêu đề đề thi.';};
   let pv=0;const prev=async()=>{const t=sel.value,my=++pv,box=$('#xdPrev');if(!t){box.innerHTML='';return;}
    try{const png=await xdSheetPng(t,'101',subj.name);if(my!==pv)return;const u=URL.createObjectURL(new Blob([png],{type:'image/png'}));box.innerHTML=`<img src="${u}" alt="Xem trước Mẫu ${TPLS[t].code}">`;}catch(e){box.innerHTML='';}};
+  {const ta=$('#xdLeft');if(ta)ta.oninput=()=>{try{localStorage.setItem('ct_xdLeft',ta.value);}catch(e){}};}
   sel.onchange=()=>{syncPos();prev();const a=$('#xdAuto');if(a)a.hidden=sel.value!==defT;};syncPos();prev();
   $('#xdGo').onclick=()=>xdGenerate(subj);}};
 };
@@ -2975,6 +2982,7 @@ async function xdGenerate(subj){
   XDS.done={codes,rows:kr.rows,tpl,title};
   const miss=X.parts.filter(P=>P.kind<4).reduce((s,P)=>s+P.qs.filter(q=>!q.key).length,0);
   out.innerHTML=`<div class="card"><div class="okbox">Đã tạo ${codes.length} mã đề: <b>${codes.join(', ')}</b>, kèm file gộp tất cả mã đề (Tat_ca_ma_de.docx) và file đáp án Excel (Dap_an.xlsx) trong cùng file .zip.</div>
+   <div class="note">Trong file gộp, mỗi mã đề luôn bắt đầu ở trang lẻ: đề có 3 hoặc 5 trang sẽ có thêm 1 trang trắng khi in 2 mặt bằng Word hoặc WPS, nên các đề không dính vào mặt sau của nhau. Trang trắng này không hiện khi soạn thảo, chỉ thấy ở Tệp → In (xem trước khi in) hoặc khi lưu PDF từ Word.</div>
    ${miss?`<div class="warnbox">Còn ${miss} câu chưa có đáp án nên bảng đáp án để trống các câu đó.</div>`:''}
    <button class="btn pri" id="xdExam">${ICON.cam} Tạo bài kiểm tra để chấm với đáp án này</button><button class="btn" id="xdAll">${ICON.exp} Tải 1 file Word gộp ${codes.length} mã đề (in một lần)</button><button class="btn" id="xdSave">Tải lại file .zip</button></div>`;
   const base=asciiName('Tat_ca_ma_de_'+(subj.name||XDS.name));$('#xdAll').onclick=()=>saveFile(base+'.docx',all);
