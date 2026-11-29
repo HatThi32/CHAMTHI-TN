@@ -981,18 +981,20 @@ function buildSheet3(t){
  let blk=-1;const newBlk=(kind,a,b)=>{L.blocks.push([]);L.blk.push({kind,a,b});return ++blk};
  // ô tròn trống: lab chỉ dùng để nhóm khi tính nền, KHÔNG in vào ô
  const bub=(x,y,lab,kind,qi)=>{const b={x,y,b:blk,kind,qi,lab};ops.push({k:'bub',x,y,r:RB2});L.blocks[blk].push(b);return b};
- const hd=(x,y,s,sz=7.4)=>txt(x,y,s,sz,true,'center');
+ // Cỡ chữ (font Times New Roman): dòng tiêu đề, Họ và tên, Lớp, Điểm cỡ 13 pt; chữ trong bảng ô tô 13 px (= 9,75 pt) cho vừa ô
+ const HT=13,BT=9.75;
+ const hd=(x,y,s,sz=BT)=>txt(x,y,s,sz,true,'center');
  F.MK.forEach(([x,y])=>sq(x,y,F.mks));
  const bits=[1,(t.code>>2)&1,(t.code>>1)&1,t.code&1],cd=F.cds;
  F.CODE.forEach(([x,y],i)=>{if(bits[i])sq(x,y,cd);else box(x-cd/2,y-cd/2,cd,cd,0.12);});
  const ty=F.MK[0][1];
- txt(22,ty,'PHIẾU TRẢ LỜI TRẮC NGHIỆM',full?12:10,true,'left');
+ txt(22,ty,'PHIẾU TRẢ LỜI TRẮC NGHIỆM',HT,true,'left');
  txt(188,ty,`Mẫu ${t.no||t.code} · ${t.short}`,6.5,false,'right',0.4);
  let y=ty+4;
- if(full){box(12,y,186,13);txt(15,y+3.6,'Họ và tên:',8.5);dots(31,134,y+4.6);txt(138,y+3.6,'Lớp:',8.5);dots(146,195,y+4.6);
-  txt(15,y+9.8,'Môn:',8.5);dots(24,92,y+10.8);txt(97,y+9.8,'Ngày:',8.5);dots(107,144,y+10.8);txt(149,y+9.8,'Điểm:',8.5);dots(159,195,y+10.8);y+=15;}
- else{box(12,y,186,7);txt(15,y+3.6,'Họ và tên:',8.5);dots(31,120,y+4.6);txt(124,y+3.6,'Lớp:',8.5);dots(132,160,y+4.6);txt(164,y+3.6,'Điểm:',8.5);dots(174,195,y+4.6);y+=9;}
- const head=(x,y,w,title)=>{band(x,y,w,5);box(x,y,w,5,0.25);txt(x+w/2,y+2.6,title,7.2,true,'center');};
+ if(full){box(12,y,186,13);txt(15,y+3.6,'Họ và tên:',HT);dots(37,132,y+4.6);txt(135,y+3.6,'Lớp:',HT);dots(145,195,y+4.6);
+  txt(15,y+9.8,'Môn:',HT);dots(27,92,y+10.8);txt(95,y+9.8,'Ngày:',HT);dots(108,144,y+10.8);txt(147,y+9.8,'Điểm:',HT);dots(160,195,y+10.8);y+=15;}
+ else{box(12,y,186,7);txt(15,y+3.6,'Họ và tên:',HT);dots(37,120,y+4.6);txt(123,y+3.6,'Lớp:',HT);dots(133,158,y+4.6);txt(161,y+3.6,'Điểm:',HT);dots(174,195,y+4.6);y+=9;}
+ const head=(x,y,w,title)=>{band(x,y,w,5);box(x,y,w,5,0.25);txt(x+w/2,y+2.6,title,BT,true,'center');};
  const MC=4,LC=4.5,msW=2+LC+MC*PS+4+6*PS+2;
  const p1H=nr=>12.25+(nr-1)*PS+Math.floor((nr-1)/5)*1.2+4;
  const need={ms:()=>[msW,58],
@@ -1001,26 +1003,26 @@ function buildSheet3(t){
   p3:n=>[5+n*18+(n+1)*2,73]};
  const draw={
   ms(x,y,w,h){const x0=x+(w-msW)/2,xl=x0+2,xm=xl+LC,xs=xm+MC*PS+4;box(x,y,w,h);
-   band(x,y,w,5);line(xs-2,y,xs-2,y+h,0.25);txt(xm+MC*PS/2,y+2.6,'MÃ ĐỀ',7.2,true,'center');txt(xs+3*PS,y+2.6,'SỐ BÁO DANH',7.2,true,'center');line(x,y+5,x+w,y+5,0.25);
-   const wy=y+6,fr=y+14.25;for(let d=0;d<10;d++)hd(xl+LC/2-0.3,fr+d*PS,String(d),7);
+   band(x,y,w,5);line(xs-2,y,xs-2,y+h,0.25);txt(xm+MC*PS/2,y+2.6,'MÃ ĐỀ',BT,true,'center');txt(xs+3*PS,y+2.6,'SỐ BÁO DANH',BT,true,'center');line(x,y+5,x+w,y+5,0.25);
+   const wy=y+6,fr=y+14.25;for(let d=0;d<10;d++)hd(xl+LC/2-0.3,fr+d*PS,String(d));
    const col=(cx,arr,kind,qi)=>{box(cx-PS/2,wy,PS,5,0.2);const c=[];for(let d=0;d<10;d++)c.push(bub(cx,fr+d*PS,String(d),kind,qi));arr.push(c);};
    newBlk('made');for(let j=0;j<MC;j++){const cx=xm+PS/2+j*PS;col(cx,L.made,'made',j);L.madeW.push({x:cx,y:wy+2.5});}
    newBlk('sbd');for(let j=0;j<6;j++)col(xs+PS/2+j*PS,L.sbd,'sbd',j);},
   p1(x,y,w,h,n,nc){box(x,y,w,h);head(x,y,w,'PHẦN I');const nr=Math.ceil(n/nc),gw=24,gap=(w-nc*gw)/(nc+1),off=Math.max(0,(h-p1H(nr))/2),fr=y+12.25+off;
    for(let k=0;k<nc;k++){const gx=x+gap+k*(gw+gap);newBlk('p1',k*nr,Math.min(n,(k+1)*nr)-1);if(k)line(gx-gap/2,y+6,gx-gap/2,y+h-1);
     for(let i=0;i<4;i++)hd(gx+6+PS/2+i*PS,fr-4.9,LETTERS[i]);
-    for(let r=0;r<nr;r++){const q=k*nr+r;if(q>=n)break;const yy=fr+r*PS+Math.floor(r/5)*1.2;txt(gx+4.6,yy,String(q+1),7.2,true,'right');
+    for(let r=0;r<nr;r++){const q=k*nr+r;if(q>=n)break;const yy=fr+r*PS+Math.floor(r/5)*1.2;txt(gx+4.6,yy,String(q+1),BT,true,'right');
      L.p1[q]=[0,1,2,3].map(i=>bub(gx+6+PS/2+i*PS,yy,LETTERS[i],'p1',q));}}},
   p2(x,y,w,h,n,nc){box(x,y,w,h);head(x,y,w,'PHẦN II');const nr=Math.ceil(n/nc),cw=14,gap=(w-nc*cw)/(nc+1),y0=y+Math.max(0,(h-need.p2(n,nc)[1])/2);
    for(let k=0;k<n;k++){const ci=k%nc,ri=Math.floor(k/nc),cx=x+gap+ci*(cw+gap),cy=y0+6+ri*26;newBlk('p2',k,k);
     if(ci)line(cx-gap/2,cy,cx-gap/2,cy+25);if(ri&&!ci)line(x+1,cy-0.5,x+w-1,cy-0.5,0.1);
-    txt(cx+cw/2,cy+2.2,'Câu '+(k+1),7,true,'center');hd(cx+5+PS/2,cy+5.6,'Đ',7);hd(cx+5+PS*1.5,cy+5.6,'S',7);const q=[];
-    for(let r=0;r<4;r++){const yy=cy+10.25+r*PS;txt(cx+1.6,yy,'abcd'[r],7,true,'center');q.push([bub(cx+5+PS/2,yy,'Đ','p2',k),bub(cx+5+PS*1.5,yy,'S','p2',k)]);}
+    txt(cx+cw/2,cy+2.2,'Câu '+(k+1),BT,true,'center');hd(cx+5+PS/2,cy+5.6,'Đ');hd(cx+5+PS*1.5,cy+5.6,'S');const q=[];
+    for(let r=0;r<4;r++){const yy=cy+10.25+r*PS;txt(cx+1.6,yy,'abcd'[r],BT,true,'center');q.push([bub(cx+5+PS/2,yy,'Đ','p2',k),bub(cx+5+PS*1.5,yy,'S','p2',k)]);}
     L.p2.push(q);}},
   p3(x,y,w,h,n){box(x,y,w,h);head(x,y,w,'PHẦN III');const cw=18,lw=5,gap=(w-lw-n*cw)/(n+1),lab=['−',','].concat([...'0123456789']);
-   lab.forEach((lb,r)=>hd(x+1+lw/2,y+18.75+r*PS,lb,lb.length&&/[−,]/.test(lb)?8.5:7));
+   lab.forEach((lb,r)=>hd(x+1+lw/2,y+18.75+r*PS,lb,/[−,]/.test(lb)?12:BT));
    for(let k=0;k<n;k++){const cx=x+lw+gap+k*(cw+gap);newBlk('p3',k,k);line(cx-gap/2,y+6,cx-gap/2,y+h-1);
-    txt(cx+cw/2,y+8.2,'Câu '+(k+1),7,true,'center');for(let j=0;j<4;j++)box(cx+j*PS,y+10.5,PS,5,0.2);
+    txt(cx+cw/2,y+8.2,'Câu '+(k+1),BT,true,'center');for(let j=0;j<4;j++)box(cx+j*PS,y+10.5,PS,5,0.2);
     const q={minus:null,comma:[null,null,null,null],digits:[[],[],[],[]]};
     lab.forEach((lb,r)=>{const yy=y+18.75+r*PS;for(let j=0;j<4;j++){const bx=cx+PS/2+j*PS;
      if(r===0){if(j===0)q.minus=bub(bx,yy,lb,'p3',k);}else if(r===1){if(j===1||j===2)q.comma[j]=bub(bx,yy,lb,'p3',k);}else q.digits[j].push(bub(bx,yy,lb,'p3',k));}});
@@ -1058,7 +1060,7 @@ function drawSheet(ctx,L,K){
   else if(o.k==='bub'){const r=o.r||RB;ctx.strokeStyle='#000';ctx.lineWidth=(o.r?0.18:0.21)*K;ctx.beginPath();ctx.arc(o.x*K,o.y*K,r*K,0,Math.PI*2);ctx.stroke();
    if(o.r&&o.lab){ctx.fillStyle='rgb(150,150,150)';ctx.font=`600 ${(o.lab.length>1?4.2:5.2)*pt}px "Plus Jakarta Sans",Arial,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(o.lab,o.x*K,(o.y+0.08)*K);}}
   else if(o.k==='band'){ctx.fillStyle='#e6e6e6';ctx.fillRect(o.x*K,o.y*K,o.w*K,o.h*K);}
-  else if(o.k==='txt'){const v=Math.round(o.gray*255);ctx.fillStyle=`rgb(${v},${v},${v})`;ctx.font=`${o.bold?700:400} ${o.size*pt}px "Plus Jakarta Sans",Arial,sans-serif`;ctx.textAlign=o.align;ctx.textBaseline='middle';ctx.fillText(o.s,o.x*K,o.y*K);}
+  else if(o.k==='txt'){const v=Math.round(o.gray*255);ctx.fillStyle=`rgb(${v},${v},${v})`;ctx.font=`${o.bold?700:400} ${o.size*pt}px "Times New Roman",Tinos,"Liberation Serif","Noto Serif",serif`;ctx.textAlign=o.align;ctx.textBaseline='middle';ctx.fillText(o.s,o.x*K,o.y*K);}
  }
  ctx.restore();
 }
