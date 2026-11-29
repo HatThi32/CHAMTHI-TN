@@ -2834,7 +2834,9 @@ async function xdBuildPdfDocx(X,code,opt,sheet,meta={}){
 /* ---------- Gộp nhiều mã đề vào một file Word để in ----------
    Mỗi mã đề là một section riêng: đánh lại số trang từ 1, chân trang "Trang x – Mã đề …" (bỏ "/tổng" vì tổng trang của cả file không đúng cho từng mã),
    mỗi mã bắt đầu ở trang lẻ để in 2 mặt không bị dính sang mặt sau của mã trước. */
-async function xdMergeDocx(blobs){
+// pages: số trang mỗi đề (giáo viên chọn). Đề có số trang lẻ → chèn 1 trang trắng THẬT (thấy được khi soạn thảo, in bằng app nào cũng có)
+// sau mỗi đề, để khi in 2 mặt cả file gộp, đề sau không in vào mặt sau tờ cuối của đề trước.
+async function xdMergeDocx(blobs,{pages=0}={}){
  const SHARED=/\/(styles|numbering|footnotes|endnotes|settings|theme|fontTable|webSettings|customXml|stylesWithEffects|glossaryDocument|people|comments\w*)$/;
  const RNS='http://schemas.openxmlformats.org/package/2006/relationships';
  const base=await JSZip.loadAsync(blobs[0]);
@@ -2868,16 +2870,27 @@ async function xdMergeDocx(blobs){
    sect=sect.replace(/<w:pgNumType\b[^>]*\/>/g,'');sect=/<w:cols\b/.test(sect)?sect.replace(/(<w:cols\b)/,'<w:pgNumType w:start="1"/>$1'):sect.replace(/(<w:docGrid\b|<w:titlePg\/>|<\/w:sectPr>)/,'<w:pgNumType w:start="1"/>$1');}
   else sect=startSect(sect);
   bodies.push({body,sect});}
- let out='';bodies.forEach((b,i)=>{out+=b.body+(i<bodies.length-1?`<w:p><w:pPr>${b.sect}</w:pPr></w:p>`:b.sect);});
+ const padOdd=pages>0&&pages%2===1;
+ // trang trắng là một section riêng: không đầu trang/chân trang, không tính vào "Đề có … trang" của mã đề
+ const blankSect=sect=>{let t=sect.replace(/<w:(?:header|footer)Reference\b[^>]*\/>/g,'').replace(/<w:type\b[^>]*\/>/g,'').replace(/<w:pgNumType\b[^>]*\/>/g,'').replace(/<w:titlePg\/>/g,'');
+  return t.replace(/(<w:sectPr\b[^>]*>)/,'$1<w:headerReference w:type="default" r:id="rIdXdBlankH"/><w:headerReference w:type="first" r:id="rIdXdBlankH"/><w:footerReference w:type="default" r:id="rIdXdBlank"/><w:footerReference w:type="first" r:id="rIdXdBlank"/>');};
+ let out='';bodies.forEach((b,i)=>{const last=i===bodies.length-1;
+  if(padOdd&&!last)out+=b.body+`<w:p><w:pPr>${b.sect}</w:pPr></w:p><w:p><w:pPr>${blankSect(b.sect)}</w:pPr></w:p>`;
+  else out+=b.body+(last?b.sect:`<w:p><w:pPr>${b.sect}</w:pPr></w:p>`);});
  out=out.replace(/\s+w14:(?:paraId|textId)="[^"]*"/g,'');let n=0;out=out.replace(/(<wp:docPr\b[^>]*?\bid=")\d+"/g,(m,a)=>a+(++n)+'"');
  base.file('word/document.xml',head+out+'</w:body></w:document>');base.file('word/_rels/document.xml.rels',rels);base.file('[Content_Types].xml',ct);
  // "Đề có … trang" ở đầu trang: đếm số trang của riêng mã đề (section phần đề)
- if(twoSec.some(Boolean)){base.file('word/footer_blank.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="'+WNS+'"><w:p/></w:ftr>');
+ if(padOdd){base.file('word/header_blank.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr xmlns:w="'+WNS+'"><w:p/></w:hdr>');
+  rels=rels.replace('</Relationships>','<Relationship Id="rIdXdBlankH" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header_blank.xml"/></Relationships>');base.file('word/_rels/document.xml.rels',rels);
+  ct=ct.replace('</Types>','<Override PartName="/word/header_blank.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/></Types>');base.file('[Content_Types].xml',ct);}
+ if(twoSec.some(Boolean)||padOdd){base.file('word/footer_blank.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="'+WNS+'"><w:p/></w:ftr>');
   rels=rels.replace('</Relationships>','<Relationship Id="rIdXdBlank" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer_blank.xml"/></Relationships>');base.file('word/_rels/document.xml.rels',rels);
   ct=ct.replace('</Types>','<Override PartName="/word/footer_blank.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>');base.file('[Content_Types].xml',ct);}
 
  for(let i=0;i<docs.length;i++){const f=i?`word/m${i}_header_xd.xml`:'word/header_xd.xml';const hf=base.file(f);if(!hf)continue;let h=await hf.async('string');
   h=h.replace(/ NUMPAGES /g,' SECTIONPAGES ');
+  // đã biết số trang: ghi thẳng số vào "Đề có … trang" (WPS, LibreOffice, điện thoại không tính trường SECTIONPAGES)
+  if(pages>0)h=h.replace(/<w:fldSimple w:instr=" SECTIONPAGES ">(<w:r>[\s\S]*?<w:t>)1(<\/w:t><\/w:r>)<\/w:fldSimple>/g,'$1'+pages+'$2');
   base.file(f,h);}
  for(const f of Object.keys(base.files).filter(f=>/^word\/(?:m\d+_)?footer[^/]*\.xml$/.test(f))){const s=await base.file(f).async('string');base.file(f,s.replace(/<w:r>(?:(?!<w:r>)[\s\S])*?<w:t[^>]*>\/<\/w:t><\/w:r><w:fldSimple w:instr=" NUMPAGES ">[\s\S]*?<\/w:fldSimple>/g,''));}
  return base.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',compression:'DEFLATE'});}
@@ -2984,11 +2997,16 @@ async function xdGenerate(subj){
   XDS.done={codes,rows:kr.rows,tpl,title};
   const miss=X.parts.filter(P=>P.kind<4).reduce((s,P)=>s+P.qs.filter(q=>!q.key).length,0);
   out.innerHTML=`<div class="card"><div class="okbox">Đã tạo ${codes.length} mã đề: <b>${codes.join(', ')}</b>, kèm file gộp tất cả mã đề (Tat_ca_ma_de.docx) và file đáp án Excel (Dap_an.xlsx) trong cùng file .zip.</div>
-   <div class="note">Trong file gộp, mỗi mã đề luôn bắt đầu ở trang lẻ: đề có 3 hoặc 5 trang sẽ có thêm 1 trang trắng khi in 2 mặt bằng Word hoặc WPS, nên các đề không dính vào mặt sau của nhau. Trang trắng này không hiện khi soạn thảo, chỉ thấy ở Tệp → In (xem trước khi in) hoặc khi lưu PDF từ Word.</div>
+   ${codes.length>1?`<label class="f">Mỗi đề có mấy trang? <span class="note">(mở 1 mã đề, xem dòng "Đề có … trang")</span><select class="in" id="xdPages"><option value="0">Chưa xem</option>${[1,2,3,4,5,6,7,8].map(k=>`<option value="${k}">${k} trang${k%2?' → thêm 1 trang trắng sau mỗi đề':''}</option>`).join('')}</select></label>
+   <div class="note" id="xdPgNote">Chọn số trang để app thêm trang trắng thật vào file gộp khi đề có 3, 5… trang, in 2 mặt không bị dính đề này vào mặt sau đề kia. Khi chưa chọn, Word vẫn tự chèn trang trắng lúc in (chỉ thấy ở Tệp → In).</div>`:''}
    ${miss?`<div class="warnbox">Còn ${miss} câu chưa có đáp án nên bảng đáp án để trống các câu đó.</div>`:''}
    <button class="btn pri" id="xdExam">${ICON.cam} Tạo bài kiểm tra để chấm với đáp án này</button><button class="btn" id="xdAll">${ICON.exp} Tải 1 file Word gộp ${codes.length} mã đề (in một lần)</button><button class="btn" id="xdSave">Tải lại file .zip</button></div>`;
-  const base=asciiName('Tat_ca_ma_de_'+(subj.name||XDS.name));$('#xdAll').onclick=()=>saveFile(base+'.docx',all);
-  const fname=asciiName('Xao_de_'+(subj.name||XDS.name))+'.zip';$('#xdSave').onclick=()=>saveFile(fname,blob);$('#xdExam').onclick=xdToExam;
+  const base=asciiName('Tat_ca_ma_de_'+(subj.name||XDS.name));let allCur=all,blobCur=blob;$('#xdAll').onclick=()=>saveFile(base+'.docx',allCur);
+  {const ps=$('#xdPages');if(ps)ps.onchange=async()=>{const k=+ps.value;ps.disabled=true;
+   try{allCur=await xdMergeDocx(blobs,{pages:k});zip.file('Tat_ca_ma_de.docx',allCur);blobCur=await zip.generateAsync({type:'blob',compression:'DEFLATE'});XDS.lastZip=blobCur;
+    $('#xdPgNote').textContent=k%2?`Đã thêm 1 trang trắng sau mỗi đề (${k} trang → ${k+1} trang khi in). Bấm "Tải 1 file Word gộp" để tải bản mới.`:k?'Đề có số trang chẵn nên không cần thêm trang trắng.':'Word sẽ tự chèn trang trắng lúc in.';}
+   catch(e){toast('Không tạo lại được file gộp: '+e.message);}ps.disabled=false;};}
+  const fname=asciiName('Xao_de_'+(subj.name||XDS.name))+'.zip';$('#xdSave').onclick=()=>saveFile(fname,blobCur);$('#xdExam').onclick=xdToExam;
   XDS.lastZip=blob;await saveFile(fname,blob);
  }catch(err){out.innerHTML=`<div class="warnbox">Không tạo được đề: ${esc(err.message)}</div>`;console.error(err);}
  btn.disabled=false;}
