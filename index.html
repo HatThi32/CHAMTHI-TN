@@ -2962,7 +2962,7 @@ V.shuffle=async()=>{
   <label class="f">Muốn dùng mẫu khác thì chọn ở đây<select class="in" id="xdTpl" aria-label="Mẫu phiếu trả lời">${OWN_IDS.map(id=>`<option value="${id}"${id===defT?' selected':''}${fits(id)?'':' disabled'}>Mẫu ${TPLS[id].code} · ${esc(TPLS[id].short)}${id===defT?' (nên dùng)':fits(id)?'':' (không đủ ô)'}</option>`).join('')}<option value="">Không chèn phiếu</option></select></label>
   <div class="note" id="xdPosNote"></div><div class="xdprev" id="xdPrev"></div>
   ${!ok.length?'<div class="warnbox">Số câu vượt sức chứa các mẫu phiếu (tối đa 40; 8; 6) nên không chèn được phiếu.</div>':''}</div>
- <button class="btn pri" id="xdGo" style="min-height:60px;font-size:18.5px">Tạo các mã đề và tải về</button>
+ <button class="btn pri" id="xdGo" style="min-height:60px;font-size:18.5px">Tạo các mã đề</button>
  <div id="xdOut"></div>`,
  after(){$('#xdOther').onclick=()=>{XDS=null;replace('shuffle');};
   document.querySelectorAll('.xkg input').forEach(inp=>inp.addEventListener('input',()=>{const P=X.parts[+inp.dataset.pi],q=P.qs[+inp.dataset.qi];let v=inp.value.trim();
@@ -2996,18 +2996,21 @@ async function xdGenerate(subj){
   const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE'});
   XDS.done={codes,rows:kr.rows,tpl,title};
   const miss=X.parts.filter(P=>P.kind<4).reduce((s,P)=>s+P.qs.filter(q=>!q.key).length,0);
-  out.innerHTML=`<div class="card"><div class="okbox">Đã tạo ${codes.length} mã đề: <b>${codes.join(', ')}</b>, kèm file gộp tất cả mã đề (Tat_ca_ma_de.docx) và file đáp án Excel (Dap_an.xlsx) trong cùng file .zip.</div>
+  out.innerHTML=`<div class="card"><div class="okbox">Đã tạo ${codes.length} mã đề: <b>${codes.join(', ')}</b>.</div>
+   ${codes.length>1?`<button class="btn pri" id="xdAll">${ICON.exp} Tải file đề tổng hợp ${codes.length} mã đề (1 file Word, in một lần)</button>`:''}
+   <button class="btn pri" id="xdExam">${ICON.cam} Đưa đáp án vào app chấm ngay</button>
    ${codes.length>1?`<label class="f">Mỗi đề có mấy trang? <span class="note">(mở 1 mã đề, xem dòng "Đề có … trang")</span><select class="in" id="xdPages"><option value="0">Chưa xem</option>${[1,2,3,4,5,6,7,8].map(k=>`<option value="${k}">${k} trang${k%2?' → thêm 1 trang trắng sau mỗi đề':''}</option>`).join('')}</select></label>
    <div class="note" id="xdPgNote">Chọn số trang để app thêm trang trắng thật vào file gộp khi đề có 3, 5… trang, in 2 mặt không bị dính đề này vào mặt sau đề kia. Khi chưa chọn, Word vẫn tự chèn trang trắng lúc in (chỉ thấy ở Tệp → In).</div>`:''}
    ${miss?`<div class="warnbox">Còn ${miss} câu chưa có đáp án nên bảng đáp án để trống các câu đó.</div>`:''}
-   <button class="btn pri" id="xdExam">${ICON.cam} Tạo bài kiểm tra để chấm với đáp án này</button><button class="btn" id="xdAll">${ICON.exp} Tải 1 file Word gộp ${codes.length} mã đề (in một lần)</button><button class="btn" id="xdSave">Tải lại file .zip</button></div>`;
-  const base=asciiName('Tat_ca_ma_de_'+(subj.name||XDS.name));let allCur=all,blobCur=blob;$('#xdAll').onclick=()=>saveFile(base+'.docx',allCur);
+   <button class="btn" id="xdSave">${ICON.exp} Tải thêm từng mã đề riêng và đáp án Excel (.zip)</button></div>`;
+  const base=asciiName('Tat_ca_ma_de_'+(subj.name||XDS.name));let allCur=all,blobCur=blob;{const b=$('#xdAll');if(b)b.onclick=()=>saveFile(base+'.docx',allCur);}
   {const ps=$('#xdPages');if(ps)ps.onchange=async()=>{const k=+ps.value;ps.disabled=true;
    try{allCur=await xdMergeDocx(blobs,{pages:k});zip.file('Tat_ca_ma_de.docx',allCur);blobCur=await zip.generateAsync({type:'blob',compression:'DEFLATE'});XDS.lastZip=blobCur;
-    $('#xdPgNote').textContent=k%2?`Đã thêm 1 trang trắng sau mỗi đề (${k} trang → ${k+1} trang khi in). Bấm "Tải 1 file Word gộp" để tải bản mới.`:k?'Đề có số trang chẵn nên không cần thêm trang trắng.':'Word sẽ tự chèn trang trắng lúc in.';}
+    $('#xdPgNote').textContent=k%2?`Đã thêm 1 trang trắng sau mỗi đề (${k} trang → ${k+1} trang khi in). Bấm "Tải file đề tổng hợp" ở trên để tải.`:k?'Đề có số trang chẵn nên không cần thêm trang trắng.':'Word sẽ tự chèn trang trắng lúc in.';}
    catch(e){toast('Không tạo lại được file gộp: '+e.message);}ps.disabled=false;};}
   const fname=asciiName('Xao_de_'+(subj.name||XDS.name))+'.zip';$('#xdSave').onclick=()=>saveFile(fname,blobCur);$('#xdExam').onclick=xdToExam;
-  XDS.lastZip=blob;await saveFile(fname,blob);
+  // không tự tải .zip nữa: giáo viên chỉ cần bấm tải 1 file đề tổng hợp
+  XDS.lastZip=blob;if(codes.length<2)await saveFile(fname,blob);out.scrollIntoView({behavior:'smooth',block:'start'});
  }catch(err){out.innerHTML=`<div class="warnbox">Không tạo được đề: ${esc(err.message)}</div>`;console.error(err);}
  btn.disabled=false;}
 // Điểm mỗi câu Phần I ghi trong phần đáp án của đề (vd "Mỗi câu trả lời đúng thí sinh được 0,3 điểm"); không ghi thì 0,25
