@@ -1310,7 +1310,7 @@ function analyzeCanvas(cv,ex,hint,fuse){const wantTpl=ex?ex.tpl:null;
    const o=fuse.obs.get(b);if(o){fills.set(b,o.f);fz.add(b);fused++;}}}
  let nBright=0,nBad=0;for(const bi of usedB){for(const b of L.blocks[bi]){if(!usedBubble(ex,b)||fz.has(b))continue;const c=ringC.get(b);if(c<cmin&&fills.get(b)<0.3){const nm=qName(b);bad.set(nm,(bad.get(nm)||0)+1);nBad++;if(bright(b))nBright++;}}}
  if(bad.size){const glare=nBright>=Math.max(1,nBad*0.4)||usedB.some(bi=>quality[bi].sat>0.12);const names=[...bad.keys()];
-  return glare?{error:`Phiếu bị chói đèn ở ${names.length>5?names.slice(0,5).join(', ')+'…':names.join(', ')}. Nghiêng nhẹ phiếu hoặc điện thoại, hoặc che bớt đèn cho hết vệt sáng rồi quét lại.`,quality:true,glare:true,badList:names}:{error:`Không đọc rõ ${names.length>6?names.slice(0,6).join(', ')+'… ('+names.length+' chỗ)':names.join(', ')} vì ảnh bị mờ hoặc thiếu sáng. Giữ máy chắc tay, thêm ánh sáng rồi chụp lại.`,quality:true,badList:names};}
+  return glare?{error:`Phiếu bị chói đèn ở ${names.length>5?names.slice(0,5).join(', ')+'…':names.join(', ')}. Hãy tắt/che đèn huỳnh quang để đảm bảo kết quả chấm chính xác (hoặc nghiêng nhẹ phiếu, điện thoại cho hết vệt sáng) rồi quét lại.`,quality:true,glare:true,badList:names}:{error:`Không đọc rõ ${names.length>6?names.slice(0,6).join(', ')+'… ('+names.length+' chỗ)':names.join(', ')} vì ảnh bị mờ hoặc thiếu sáng. Giữ máy chắc tay, thêm ánh sáng rồi chụp lại.`,quality:true,badList:names};}
  // 2) chói đèn (đèn huỳnh quang phản chiếu): vùng giấy sáng gắt hơn hẳn phần còn lại và viền ô ở đó bị bạc đi.
  //    Ô tô dưới vùng chói trông nhạt hơn thật → có thể chấm sai, nên báo và KHÔNG chấm.
  {const gl=new Map();
@@ -1318,7 +1318,7 @@ function analyzeCanvas(cv,ex,hint,fuse){const wantTpl=ex?ex.tpl:null;
    if((pw-medPW>=Math.max(10,medPW*0.06)||(pw>=250&&medPW<238))&&c<medC*0.65){const nm=qName(b);gl.set(nm,(gl.get(nm)||0)+1);}
    else if(hotF.get(b)>=0.5){const nm=qName(b);gl.set(nm,(gl.get(nm)||0)+3);}}
   const nG=[...gl.values()].reduce((a,b)=>a+b,0);
-  if(nG>=3){const names=[...gl.keys()];return{error:`Phiếu bị chói đèn ở ${names.length>5?names.slice(0,5).join(', ')+'…':names.join(', ')}. Nghiêng nhẹ phiếu hoặc điện thoại, hoặc che bớt đèn cho hết vệt sáng rồi quét lại.`,quality:true,glare:true,badList:names};}}
+  if(nG>=3){const names=[...gl.keys()];return{error:`Phiếu bị chói đèn ở ${names.length>5?names.slice(0,5).join(', ')+'…':names.join(', ')}. Hãy tắt/che đèn huỳnh quang để đảm bảo kết quả chấm chính xác (hoặc nghiêng nhẹ phiếu, điện thoại cho hết vệt sáng) rồi quét lại.`,quality:true,glare:true,badList:names};}}
  // Trừ nền: ô trống có chữ in mờ bên trong (A, B, 0–9…) nên mỗi loại chữ có độ đậm nền riêng; lấy mức thấp (15%) của cùng loại trên chính phiếu (Phần II có thể một nửa số ô Đ/S đã tô)
  const grp=new Map();for(const bs of L.blocks)for(const b of bs){const k=b.kind+'|'+(b.lab||'');if(!grp.has(k))grp.set(k,[]);grp.get(k).push(fills.get(b));}
  const allF=[...fills.values()].sort((a,b)=>a-b),gBase=allF[Math.floor(allF.length*0.15)]||0,base=new Map();
@@ -2111,7 +2111,7 @@ async function startLive(e){
    let A=analyzeCanvas(full,e,hintN?hintN.map(p=>[p[0]*full.width,p[1]*full.height,p[2]*full.width]):null,fuse);msgUntil=0;
    if(A.error&&!A.quality){msgUntil=0;stable=0;pendFp=null;busy=false;if(force)flash(A.error,'err',3500);return;}
    // chói đèn: không dừng hẳn mà chụp tiếp nhanh để ghép — mỗi lần điện thoại nghiêng đi, vệt chói dời chỗ, app nhặt thêm các ô đã nhìn rõ
-   if(A.glare){pendFp=null;flash('Bị chói đèn · nghiêng nhẹ điện thoại, app đang ghép ảnh','err',1200);coolUntil=performance.now()+150;stable=0;busy=false;return;}
+   if(A.glare){pendFp=null;flash('Hãy tắt/che đèn huỳnh quang để đảm bảo kết quả chấm chính xác','err',1600);coolUntil=performance.now()+150;stable=0;busy=false;return;}
    if(A.error){pendFp=null;const now=performance.now();if(now-lastErrTone>2500)flash(A.error.split('. ')[0]+'.','err',1800);if(now-lastErrTone>3000){tone([330,250],0.14);buzz([60,60,60]);lastErrTone=now;}coolUntil=now+500;stable=0;busy=false;return;}
    const fp=fpOf(A.ans);
    session.fps=session.fps||new Set();
