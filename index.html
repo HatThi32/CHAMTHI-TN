@@ -126,6 +126,7 @@ input.in:focus,select.in:focus,textarea.in:focus{outline:2px solid var(--accent)
 .qc.g{background:var(--ok-soft);border-color:var(--ok);color:var(--ok)}.qc.r{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}.qc.w{background:var(--warn-soft);border-color:var(--warn);color:var(--warn)}
 .q2{display:flex;flex-direction:column;gap:6px}.q2r{display:grid;grid-template-columns:52px repeat(4,minmax(0,1fr)) auto;gap:6px;align-items:center}.q2r>.n{font-size:13px;font-weight:700}.q2r .pt{font-size:12px;color:var(--muted);white-space:nowrap}
 .qlg{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.qlg .qc{min-height:0;padding:3px 10px;flex-direction:row}.qlg .qc b{font-size:12px;font-weight:700}
+.xdgo{display:grid;gap:10px;margin:14px 0}.xdgo .btn{width:100%}
 .xdprev img{display:block;width:100%;margin-top:10px;border:1px solid var(--line);border-radius:8px;background:#fff}
 .pend .prow{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}.pend .prow input{width:22px;height:22px;accent-color:var(--accent)}.pend .pl{font-weight:600;font-size:14px}.pend{border-left:4px solid #ffc400}
 .vw .vnav{position:absolute;bottom:14px;z-index:3;width:52px;height:52px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.4)}.vw .vnav svg{width:28px;height:28px}.vw .vp{left:14px}.vw .vn{right:14px}.vw .vnav:disabled{opacity:.25}
@@ -2834,9 +2835,110 @@ async function xdBuildPdfDocx(X,code,opt,sheet,meta={}){
 /* ---------- Gộp nhiều mã đề vào một file Word để in ----------
    Mỗi mã đề là một section riêng: đánh lại số trang từ 1, chân trang "Trang x – Mã đề …" (bỏ "/tổng" vì tổng trang của cả file không đúng cho từng mã),
    mỗi mã bắt đầu ở trang lẻ để in 2 mặt không bị dính sang mặt sau của mã trước. */
+// ---------- Ước lượng số trang của một file Word do app tạo (để tự thêm trang trắng khi đề có số trang lẻ) ----------
+// Dựng lại nội dung bằng HTML đúng khổ giấy, cỡ chữ, giãn dòng, ảnh, bảng; đo chiều cao rồi xếp vào từng trang như Word
+// (chia đoạn theo dòng, giữ 2 dòng chống "mồ côi", giữ với đoạn sau, bỏ khoảng cách trước ở đầu trang).
+// Trả về {pages, sure}: sure=false khi trang cuối gần như trống hoặc gần như đầy (Word có thể lệch 1 trang).
+async function xdEstimatePages(blob){
+ const z=await JSZip.loadAsync(blob),P=new DOMParser();
+ const rd=async f=>{const e=z.file(f);return e?P.parseFromString(await e.async('string'),'application/xml'):null;};
+ const doc=await rd('word/document.xml'),sty=await rd('word/styles.xml'),rel=await rd('word/_rels/document.xml.rels');
+ const E=(n,t)=>n?[...n.childNodes].filter(c=>c.nodeType===1&&c.localName===t):[],E1=(n,t)=>E(n,t)[0]||null,A=(n,a)=>n?n.getAttributeNS(WNS,a)??n.getAttribute('w:'+a):null;
+ const tw=v=>(+v||0)/15; // twip → px (96 dpi)
+ // kiểu đoạn/ký tự: gộp docDefaults → Normal → basedOn → kiểu riêng
+ const styles={};let defP=null,defR=null,normal=null;
+ if(sty){const dd=sty.getElementsByTagNameNS(WNS,'docDefaults')[0];if(dd){defP=dd.getElementsByTagNameNS(WNS,'pPr')[0]||null;defR=dd.getElementsByTagNameNS(WNS,'rPr')[0]||null;}
+  for(const st of sty.getElementsByTagNameNS(WNS,'style')){const id=A(st,'styleId');styles[id]=st;if(A(st,'type')==='paragraph'&&A(st,'default')==='1')normal=id;}}
+ const chain=id=>{const out=[];let k=0;while(id&&styles[id]&&k++<10){out.unshift(styles[id]);const b=E1(styles[id],'basedOn');id=b?A(b,'val'):null;}return out;};
+ const pick=(nodes,tag,attr)=>{let v=null;for(const n of nodes){if(!n)continue;const e=E1(n,tag);if(e){const x=A(e,attr);if(x!=null)v=x;}}return v;};
+ const pProps=p=>{const pPr=E1(p,'pPr'),ps=pPr&&E1(pPr,'pStyle'),sid=ps?A(ps,'val'):normal,ch=chain(sid);
+  const pp=[defP,...ch.map(s=>E1(s,'pPr')),pPr],rp=[defR,...ch.map(s=>E1(s,'rPr'))];
+  const sp=[];for(const n of pp){if(!n)continue;const e=E1(n,'spacing');if(e)sp.push(e);}
+  const g=a=>{let v=null;for(const e of sp){const x=A(e,a);if(x!=null)v=x;}return v;};
+  const ind=[];for(const n of pp){if(!n)continue;const e=E1(n,'ind');if(e)ind.push(e);}const gi=a=>{let v=null;for(const e of ind){const x=A(e,a)??(a==='left'?A(e,'start'):null);if(x!=null)v=x;}return v;};
+  const flag=t=>{let v=false;for(const n of pp){if(!n)continue;const e=E1(n,t);if(e){const x=A(e,'val');v=!(x==='0'||x==='false');}}return v;};
+  let wid=true;for(const n of pp){if(!n)continue;const e=E1(n,'widowControl');if(e){const x=A(e,'val');wid=!(x==='0'||x==='false');}}
+  return{before:tw(g('before')),after:tw(g('after')),line:g('line'),rule:g('lineRule')||'auto',left:tw(gi('left')),right:tw(gi('right')),first:tw(gi('firstLine'))-tw(gi('hanging')),
+   jc:pick(pp,'jc','val')||'left',keepNext:flag('keepNext'),keepLines:flag('keepLines'),pageBreakBefore:flag('pageBreakBefore'),widow:wid,
+   sz:(+pick(rp,'sz','val')||24)/2,b:!!pick(rp,'b','val')||rp.some(n=>n&&E1(n,'b')&&A(E1(n,'b'),'val')!=='0')};};
+ const relT={};if(rel)for(const r of rel.getElementsByTagName('Relationship'))relT[r.getAttribute('Id')]=r.getAttribute('Target');
+ const body=doc.getElementsByTagNameNS(WNS,'body')[0];const sect=[...body.getElementsByTagNameNS(WNS,'sectPr')].pop();
+ const pg=E1(sect,'pgSz'),pm=E1(sect,'pgMar');const W=tw(A(pg,'w')),H=tw(A(pg,'h')),mT=tw(A(pm,'top')),mB=tw(A(pm,'bottom')),mL=tw(A(pm,'left')),mR=tw(A(pm,'right')),hd=tw(A(pm,'header')),fd=tw(A(pm,'footer'));
+ const CW=W-mL-mR;
+ const host=document.createElement('div');host.style.cssText=`position:absolute;left:-99999px;top:0;width:${CW}px;font-family:"Times New Roman","Liberation Serif",Tinos,serif;font-size:16px;color:#000;line-height:normal;`;document.body.appendChild(host);
+ const esc2=t=>t.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+ // một đoạn → HTML
+ const runHtml=(p,pp)=>{let h='';
+  const walk=n=>{for(const c of n.childNodes){if(c.nodeType!==1)continue;const t=c.localName;
+   if(t==='r'){const rPr=E1(c,'rPr');const sz=rPr&&E1(rPr,'sz')?(+A(E1(rPr,'sz'),'val'))/2:pp.sz;const b=rPr&&E1(rPr,'b')?A(E1(rPr,'b'),'val')!=='0':pp.b;const it=rPr&&E1(rPr,'i')?A(E1(rPr,'i'),'val')!=='0':false;
+    const sup=rPr&&E1(rPr,'vertAlign');let seg='';
+    for(const k of c.childNodes){if(k.nodeType!==1)continue;const kt=k.localName;
+     if(kt==='t')seg+=esc2(k.textContent);else if(kt==='tab')seg+='<span class="tb">\t</span>';else if(kt==='br'){if(A(k,'type')==='page')seg+='<span class="pb"></span>';else seg+='<br>';}
+     else if(kt==='drawing'){const inl=k.getElementsByTagNameNS('*','inline')[0],anc=k.getElementsByTagNameNS('*','anchor')[0];const ext=(inl||anc)&&(inl||anc).getElementsByTagNameNS('*','extent')[0];
+      if(ext&&inl)seg+=`<span style="display:inline-block;vertical-align:bottom;width:${(+ext.getAttribute('cx'))/9525}px;height:${(+ext.getAttribute('cy'))/9525}px"></span>`;
+      else if(ext&&anc&&anc.getElementsByTagNameNS('*','wrapTopAndBottom')[0])seg+=`<span style="display:block;height:${(+ext.getAttribute('cy'))/9525}px"></span>`;}
+     else if(kt==='object'||kt==='pict'){const sh=k.getElementsByTagNameNS('*','shape')[0];const st=sh&&sh.getAttribute('style')||'';const w=(st.match(/width:([\d.]+)pt/)||[])[1],hh=(st.match(/height:([\d.]+)pt/)||[])[1];
+      if(w&&hh)seg+=`<span style="display:inline-block;vertical-align:bottom;width:${w*4/3}px;height:${hh*4/3}px"></span>`;}}
+    if(seg)h+=`<span style="font-size:${sz*4/3}px;${b?'font-weight:bold;':''}${it?'font-style:italic;':''}${sup?'font-size:'+(sz*4/3*0.65)+'px;':''}">${seg}</span>`;}
+   else if(t==='oMath'||t==='oMathPara'){const tx=[...c.getElementsByTagNameNS('*','t')].map(x=>x.textContent).join('');const fr=c.getElementsByTagNameNS('*','f').length;
+    h+=`<span style="font-size:${pp.sz*4/3}px;display:inline-block;${fr?'line-height:2.1;':''}">${esc2(tx)}</span>`;}
+   else if(t==='hyperlink'||t==='smartTag'||t==='ins'||t==='sdt'||t==='sdtContent'||t==='fldSimple')walk(c);}};
+  walk(p);return h||'&#8203;';};
+ const tabsOf=p=>{const pPr=E1(p,'pPr'),tb=pPr&&E1(pPr,'tabs');return tb?E(tb,'tab').filter(t=>A(t,'val')!=='clear').map(t=>tw(A(t,'pos'))).sort((a,b)=>a-b):[];};
+ const lineCss=pp=>{if(pp.line==null)return'line-height:1.15;';const l=+pp.line;if(pp.rule==='auto')return`line-height:${(1.15*l/240).toFixed(3)};`;if(pp.rule==='exact')return`line-height:${tw(l)}px;`;return`line-height:max(1.15em,${tw(l)}px);`;};
+ const pHtml=p=>{const pp=pProps(p);return{pp,html:`<div class="xp" style="padding:${pp.before}px 0 ${pp.after}px 0;margin:0 ${pp.right}px 0 ${pp.left}px;text-indent:${pp.first}px;text-align:${pp.jc==='both'?'justify':pp.jc==='center'?'center':pp.jc==='right'||pp.jc==='end'?'right':'left'};${lineCss(pp)}font-size:${pp.sz*4/3}px;white-space:pre-wrap;tab-size:48px;">${runHtml(p,pp)}</div>`};};
+ // các khối cấp cao nhất của thân bài
+ const blocks=[];
+ for(const n of body.childNodes){if(n.nodeType!==1)continue;
+  if(n.localName==='p'){const {pp,html}=pHtml(n);const el=document.createElement('div');el.innerHTML=html;host.appendChild(el);
+   // tab: đặt mỗi đoạn giữa hai tab vào ô rộng bằng khoảng cách hai điểm dừng tab (phương án A. B. C. D. thẳng cột)
+   const stops=tabsOf(n);if(stops.length&&el.querySelector('.tb')){const d=el.firstChild;d.style.tabSize=Math.max(24,(stops[1]||stops[0]*2)-(stops[0]||0))+'px';}
+   const lh=parseFloat(getComputedStyle(el.firstChild).lineHeight)||pp.sz*4/3*1.15;
+   blocks.push({kind:'p',el,pp,lh,brk:!!el.querySelector('.pb'),sectBrk:!!(E1(n,'pPr')&&E1(E1(n,'pPr'),'sectPr'))});}
+  else if(n.localName==='tbl'){const grid=E(E1(n,'tblGrid'),'gridCol').map(g=>tw(A(g,'w')));const tbl=document.createElement('table');tbl.style.cssText='border-collapse:collapse;table-layout:fixed;width:'+grid.reduce((a,b)=>a+b,0)+'px';
+   const rows=[];for(const tr of E(n,'tr')){const row=document.createElement('tr');for(const tc of E(tr,'tc')){const td=document.createElement('td');const span=E1(E1(tc,'tcPr'),'gridSpan');td.colSpan=span?+A(span,'val'):1;td.style.cssText='padding:0 5px;vertical-align:top;';
+     td.innerHTML=E(tc,'p').map(p=>pHtml(p).html).join('')+E(tc,'tbl').map(()=>'').join('');row.appendChild(td);}tbl.appendChild(row);rows.push(row);}
+   const cg=document.createElement('colgroup');grid.forEach(w=>{const c=document.createElement('col');c.style.width=w+'px';cg.appendChild(c);});tbl.prepend(cg);
+   const el=document.createElement('div');el.appendChild(tbl);host.appendChild(el);blocks.push({kind:'t',el,rows});}}
+ // đầu trang trang 1 (khối tiêu đề) & chân trang
+ const hdrH=async type=>{let h=0;for(const r of E(sect,'headerReference'))if(A(r,'type')===type){const id=r.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id')||r.getAttribute('r:id');
+   const x=await rd('word/'+relT[id]);if(!x)continue;const box=document.createElement('div');for(const n of x.documentElement.childNodes){if(n.nodeType!==1)continue;
+    if(n.localName==='p')box.insertAdjacentHTML('beforeend',pHtml(n).html);else if(n.localName==='tbl'){const t=document.createElement('table');t.style.cssText='width:100%;border-collapse:collapse;table-layout:fixed';
+     for(const tr of E(n,'tr')){const row=t.insertRow();for(const tc of E(tr,'tc')){const td=row.insertCell();td.style.cssText='vertical-align:top;padding:0';const w=E1(E1(tc,'tcPr'),'tcW');if(w)td.style.width=tw(A(w,'w'))+'px';td.innerHTML=E(tc,'p').map(p=>pHtml(p).html).join('');}}box.appendChild(t);}}
+   host.appendChild(box);h=box.getBoundingClientRect().height;}return h;};
+ const h1=await hdrH('first'),hD=await hdrH('default');
+ const ftH=18; // chân trang 1 dòng nhỏ
+ const top1=Math.max(mT,hd+h1),topN=Math.max(mT,hd+hD),bot=Math.max(mB,fd+ftH);
+ // hiệu chỉnh: bản dựng HTML cao hơn Word/LibreOffice khoảng 2% (đối chiếu 60 đề mẫu)
+ const KF=1/0.98,cap1=(H-top1-bot)*KF,capN=(H-topN-bot)*KF;
+ // xếp trang
+let page=1,used=0,cap=cap1,secStart=1;const newPage=()=>{page++;used=0;cap=capN;};
+ const meas=b=>{const r=b.el.getBoundingClientRect();return r.height;};
+ for(let i=0;i<blocks.length;i++){const b=blocks[i];
+  if(b.kind==='t'){for(const row of b.rows){const h=row.getBoundingClientRect().height;if(used+h>cap+0.5&&used>0)newPage();used+=h;}continue;}
+  const d=b.el.firstChild,pp=b.pp;if(pp.pageBreakBefore&&used>0)newPage();
+  let before=used===0?0:pp.before;const full=meas(b),content=full-pp.before-pp.after,lines=Math.max(1,Math.round(content/b.lh));
+  let need=before+content+pp.after;
+  // giữ với đoạn sau: cần thêm dòng đầu của đoạn kế
+  let next=0;if(pp.keepNext&&blocks[i+1]){const nb=blocks[i+1];next=nb.kind==='p'?nb.pp.before+Math.min(meas(nb)-nb.pp.before-nb.pp.after,nb.lh*1):(nb.rows[0]?nb.rows[0].getBoundingClientRect().height:0);}
+  if(used+need+(pp.keepNext?next:0)<=cap+0.5){used+=need;}
+  else{const room=cap-used-before;const fit=Math.floor((room+0.5)/b.lh);
+   const canSplit=!pp.keepLines&&lines>1&&content/lines<=b.lh*1.6;
+   if(canSplit&&fit>=(pp.widow?2:1)&&lines-fit>=(pp.widow?2:1)&&used>0){newPage();used=(lines-fit)*b.lh+pp.after;}
+   else if(canSplit&&used===0){let rest=lines;while(rest*b.lh>cap){rest-=Math.floor(cap/b.lh);newPage();}used=rest*b.lh+pp.after;}
+   else{if(used>0)newPage();let h=content+pp.after;while(h>cap&&cap>0){h-=cap;newPage();}used+=h;}}
+  if(b.brk||b.sectBrk){if(b.sectBrk)secStart=page+1;newPage();}}
+ host.remove();
+ const fill=used/cap; // phần đã dùng của trang cuối
+ const lineFrac=20/cap; // ~1 dòng
+ // pages: số trang in ra (cả trang phiếu riêng nếu có); main: số trang phần đề (dòng "Đề có … trang")
+ // sai số tích lũy theo số trang (đo đối chiếu với LibreOffice: tới ~0,15 trang với đề 5 trang) → chỉ "chắc chắn" khi trang cuối không sát hai đầu
+ const m=Math.max(lineFrac*2.5,0.04+0.03*page);
+ return{pages:page,main:page-secStart+1,fill,sure:fill>m&&fill<1-m};}
+
 // pages: số trang mỗi đề (giáo viên chọn). Đề có số trang lẻ → chèn 1 trang trắng THẬT (thấy được khi soạn thảo, in bằng app nào cũng có)
 // sau mỗi đề, để khi in 2 mặt cả file gộp, đề sau không in vào mặt sau tờ cuối của đề trước.
-async function xdMergeDocx(blobs,{pages=0}={}){
+async function xdMergeDocx(blobs,{pages=[],mains=[],unsure=[],guess=[]}={}){
  const SHARED=/\/(styles|numbering|footnotes|endnotes|settings|theme|fontTable|webSettings|customXml|stylesWithEffects|glossaryDocument|people|comments\w*)$/;
  const RNS='http://schemas.openxmlformats.org/package/2006/relationships';
  const base=await JSZip.loadAsync(blobs[0]);
@@ -2870,12 +2972,14 @@ async function xdMergeDocx(blobs,{pages=0}={}){
    sect=sect.replace(/<w:pgNumType\b[^>]*\/>/g,'');sect=/<w:cols\b/.test(sect)?sect.replace(/(<w:cols\b)/,'<w:pgNumType w:start="1"/>$1'):sect.replace(/(<w:docGrid\b|<w:titlePg\/>|<\/w:sectPr>)/,'<w:pgNumType w:start="1"/>$1');}
   else sect=startSect(sect);
   bodies.push({body,sect});}
- const padOdd=pages>0&&pages%2===1;
+ // đề có số trang lẻ → 1 trang trắng thật. Mã đề sau vẫn đặt "bắt đầu ở trang lẻ": nếu ước lượng lệch 1 trang (trang cuối sát mép)
+ // thì Word tự bù lúc in, nên in bằng Word luôn đúng.
+ const padAt=i=>pages[i]>0&&pages[i]%2===1,padOdd=blobs.some((_,i)=>padAt(i));
  // trang trắng là một section riêng: không đầu trang/chân trang, không tính vào "Đề có … trang" của mã đề
- const blankSect=sect=>{let t=sect.replace(/<w:(?:header|footer)Reference\b[^>]*\/>/g,'').replace(/<w:type\b[^>]*\/>/g,'').replace(/<w:pgNumType\b[^>]*\/>/g,'').replace(/<w:titlePg\/>/g,'');
-  return t.replace(/(<w:sectPr\b[^>]*>)/,'$1<w:headerReference w:type="default" r:id="rIdXdBlankH"/><w:headerReference w:type="first" r:id="rIdXdBlankH"/><w:footerReference w:type="default" r:id="rIdXdBlank"/><w:footerReference w:type="first" r:id="rIdXdBlank"/>');};
+ const blankSect=(sect,even)=>{let t=sect.replace(/<w:(?:header|footer)Reference\b[^>]*\/>/g,'').replace(/<w:type\b[^>]*\/>/g,'').replace(/<w:pgNumType\b[^>]*\/>/g,'').replace(/<w:titlePg\/>/g,'');
+  return t.replace(/(<w:sectPr\b[^>]*>)/,'$1<w:headerReference w:type="default" r:id="rIdXdBlankH"/><w:headerReference w:type="first" r:id="rIdXdBlankH"/><w:footerReference w:type="default" r:id="rIdXdBlank"/><w:footerReference w:type="first" r:id="rIdXdBlank"/>'+(even?'<w:type w:val="evenPage"/>':''));};
  let out='';bodies.forEach((b,i)=>{const last=i===bodies.length-1;
-  if(padOdd&&!last)out+=b.body+`<w:p><w:pPr>${b.sect}</w:pPr></w:p><w:p><w:pPr>${blankSect(b.sect)}</w:pPr></w:p>`;
+  if(padAt(i)&&!last)out+=b.body+`<w:p><w:pPr>${b.sect}</w:pPr></w:p><w:p><w:pPr>${blankSect(b.sect,false)}</w:pPr></w:p>`;
   else out+=b.body+(last?b.sect:`<w:p><w:pPr>${b.sect}</w:pPr></w:p>`);});
  out=out.replace(/\s+w14:(?:paraId|textId)="[^"]*"/g,'');let n=0;out=out.replace(/(<wp:docPr\b[^>]*?\bid=")\d+"/g,(m,a)=>a+(++n)+'"');
  base.file('word/document.xml',head+out+'</w:body></w:document>');base.file('word/_rels/document.xml.rels',rels);base.file('[Content_Types].xml',ct);
@@ -2890,7 +2994,9 @@ async function xdMergeDocx(blobs,{pages=0}={}){
  for(let i=0;i<docs.length;i++){const f=i?`word/m${i}_header_xd.xml`:'word/header_xd.xml';const hf=base.file(f);if(!hf)continue;let h=await hf.async('string');
   h=h.replace(/ NUMPAGES /g,' SECTIONPAGES ');
   // đã biết số trang: ghi thẳng số vào "Đề có … trang" (WPS, LibreOffice, điện thoại không tính trường SECTIONPAGES)
-  if(pages>0)h=h.replace(/<w:fldSimple w:instr=" SECTIONPAGES ">(<w:r>[\s\S]*?<w:t>)1(<\/w:t><\/w:r>)<\/w:fldSimple>/g,'$1'+pages+'$2');
+  if(mains[i]>0)h=h.replace(/<w:fldSimple w:instr=" SECTIONPAGES ">(<w:r>[\s\S]*?<w:t>)1(<\/w:t><\/w:r>)<\/w:fldSimple>/g,'$1'+mains[i]+'$2');
+  // chưa chắc: giữ trường để Word tự đếm, nhưng giá trị hiển thị sẵn là số ước lượng (WPS, LibreOffice không tự đếm)
+  else if(guess[i]>0)h=h.replace(/(<w:fldSimple w:instr=" SECTIONPAGES "><w:r>[\s\S]*?<w:t>)1(<\/w:t>)/g,'$1'+guess[i]+'$2');
   base.file(f,h);}
  for(const f of Object.keys(base.files).filter(f=>/^word\/(?:m\d+_)?footer[^/]*\.xml$/.test(f))){const s=await base.file(f).async('string');base.file(f,s.replace(/<w:r>(?:(?!<w:r>)[\s\S])*?<w:t[^>]*>\/<\/w:t><\/w:r><w:fldSimple w:instr=" NUMPAGES ">[\s\S]*?<\/w:fldSimple>/g,''));}
  return base.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',compression:'DEFLATE'});}
@@ -2962,7 +3068,10 @@ V.shuffle=async()=>{
   <label class="f">Muốn dùng mẫu khác thì chọn ở đây<select class="in" id="xdTpl" aria-label="Mẫu phiếu trả lời">${OWN_IDS.map(id=>`<option value="${id}"${id===defT?' selected':''}${fits(id)?'':' disabled'}>Mẫu ${TPLS[id].code} · ${esc(TPLS[id].short)}${id===defT?' (nên dùng)':fits(id)?'':' (không đủ ô)'}</option>`).join('')}<option value="">Không chèn phiếu</option></select></label>
   <div class="note" id="xdPosNote"></div><div class="xdprev" id="xdPrev"></div>
   ${!ok.length?'<div class="warnbox">Số câu vượt sức chứa các mẫu phiếu (tối đa 40; 8; 6) nên không chèn được phiếu.</div>':''}</div>
- <button class="btn pri" id="xdGo" style="min-height:60px;font-size:18.5px">Tạo các mã đề</button>
+ <div class="xdgo">
+  <button class="btn pri" id="xdAll" style="min-height:60px;font-size:18px">${ICON.exp} Tải file đề tổng hợp (1 file Word, in một lần)</button>
+  <button class="btn pri" id="xdExam" style="min-height:56px;font-size:17px">${ICON.cam} Đưa đáp án vào app chấm</button>
+  <button class="btn" id="xdZip">${ICON.exp} Tải từng mã đề riêng và đáp án Excel (.zip)</button></div>
  <div id="xdOut"></div>`,
  after(){$('#xdOther').onclick=()=>{XDS=null;replace('shuffle');};
   document.querySelectorAll('.xkg input').forEach(inp=>inp.addEventListener('input',()=>{const P=X.parts[+inp.dataset.pi],q=P.qs[+inp.dataset.qi];let v=inp.value.trim();
@@ -2973,46 +3082,42 @@ V.shuffle=async()=>{
    try{const png=await xdSheetPng(t,'101',subj.name);if(my!==pv)return;const u=URL.createObjectURL(new Blob([png],{type:'image/png'}));box.innerHTML=`<img src="${u}" alt="Xem trước Mẫu ${TPLS[t].code}">`;}catch(e){box.innerHTML='';}};
   {const ta=$('#xdLeft');if(ta)ta.oninput=()=>{try{localStorage.setItem('ct_xdLeft',ta.value);}catch(e){}};}
   sel.onchange=()=>{syncPos();prev();const a=$('#xdAuto');if(a)a.hidden=sel.value!==defT;};syncPos();prev();
-  $('#xdGo').onclick=()=>xdGenerate(subj);}};
+  // cả 3 nút dùng chung một lần tạo đề (cùng mã đề, cùng đáp án); đổi tùy chọn thì tạo lại
+  const run=async fn=>{const bs=document.querySelectorAll('.xdgo .btn');bs.forEach(b=>b.disabled=true);try{const d=await xdEnsure(subj);if(d)await fn(d);}finally{bs.forEach(b=>b.disabled=false);}};
+  $('#xdAll').onclick=()=>run(d=>saveFile(d.allName,d.all));
+  $('#xdExam').onclick=()=>run(()=>xdToExam());
+  $('#xdZip').onclick=()=>run(async d=>{if(!d.zipBlob)d.zipBlob=await d.zip.generateAsync({type:'blob',compression:'DEFLATE'});XDS.lastZip=d.zipBlob;saveFile(d.zipName,d.zipBlob);});}};
 };
-async function xdGenerate(subj){
+function xdSig(){const X=XDS.X;return JSON.stringify([$('#xdN').value,$('#xdStart').value,$('#xdRand').checked,$('#xdQs').checked,$('#xdOpts').checked,$('#xdStms').checked,$('#xdTpl').value,xdLeftLines(),X.parts.map(P=>P.qs.map(q=>q.key))]);}
+async function xdEnsure(subj){const sig=xdSig();if(XDS.done&&XDS.done.sig===sig)return XDS.done;
  const X=XDS.X,n=Math.max(1,Math.min(30,+$('#xdN').value||4));const start=Math.max(1,+$('#xdStart').value||101);
  const codes=[];if($('#xdRand').checked){const used=new Set();while(codes.length<n){const c=101+Math.floor(Math.random()*898);if(!used.has(c)){used.add(c);codes.push(String(c));}}codes.sort();}
  else for(let i=0;i<n;i++)codes.push(String(start+i).padStart(3,'0'));
  const opt={qs:$('#xdQs').checked,opts:$('#xdOpts').checked,stms:$('#xdStms').checked&&!X.pdf};
- const tpl=$('#xdTpl').value;
- const btn=$('#xdGo');btn.disabled=true;const out=$('#xdOut');out.innerHTML='<div class="note">Đang tạo đề…</div>';
- try{let sheet=null;
-  const mkSheet=async code=>{if(!tpl)return null;const F=lay(tpl).F,half=smallF(F),wEmu=STD.tw*635,hEmu=Math.round(wEmu*F.H/F.W);return{png:await xdSheetPng(tpl,code,subj.name),w:wEmu,h:hEmu,half};};
-  const zip=new JSZip(),plans=[],blobs=[];
-  for(let i=0;i<codes.length;i++){out.innerHTML=`<div class="note">Đang tạo mã đề ${codes[i]} (${i+1}/${codes.length})…</div>`;await new Promise(r=>setTimeout(r,20));
-   sheet=await mkSheet(codes[i]);
-   const r=X.pdf?await xdBuildPdfDocx(X,codes[i],opt,sheet,{subj:subj.name}):await xdBuildDocx(XDS.D,X,codes[i],opt,sheet);plans.push(r.plan);blobs.push(r.blob);zip.file(`De_${codes[i]}.docx`,r.blob);}
-  out.innerHTML='<div class="note">Đang gộp các mã đề vào một file Word…</div>';const all=codes.length>1?await xdMergeDocx(blobs):blobs[0];zip.file('Tat_ca_ma_de.docx',all);
+ const tpl=$('#xdTpl').value;const out=$('#xdOut');const say=t=>{out.innerHTML=`<div class="note">${t}</div>`;};
+ try{const mkSheet=async code=>{if(!tpl)return null;const F=lay(tpl).F,half=smallF(F),wEmu=STD.tw*635,hEmu=Math.round(wEmu*F.H/F.W);return{png:await xdSheetPng(tpl,code,subj.name),w:wEmu,h:hEmu,half};};
+  const zip=new JSZip(),plans=[],blobs=[],est=[];
+  for(let i=0;i<codes.length;i++){say(`Đang tạo mã đề ${codes[i]} (${i+1}/${codes.length})…`);await new Promise(r=>setTimeout(r,20));
+   const sheet=await mkSheet(codes[i]);
+   const r=X.pdf?await xdBuildPdfDocx(X,codes[i],opt,sheet,{subj:subj.name}):await xdBuildDocx(XDS.D,X,codes[i],opt,sheet);plans.push(r.plan);blobs.push(r.blob);zip.file(`De_${codes[i]}.docx`,r.blob);
+   // đếm số trang để tự thêm trang trắng (đề 3, 5… trang) trong file tổng hợp
+   let e=null;try{e=await xdEstimatePages(r.blob);}catch(err){console.warn('ước lượng trang',err);}est.push(e);}
+  say('Đang gộp các mã đề vào một file Word…');
+  const pages=est.map(e=>e?e.pages:0),mains=est.map(e=>e&&e.sure?e.main:0);
+  const all=codes.length>1?await xdMergeDocx(blobs,{pages,mains,unsure:est.map(e=>!e||!e.sure),guess:est.map(e=>e?e.main:0)}):blobs[0];zip.file('Tat_ca_ma_de.docx',all);
   const title=(subj.name?'Môn '+subj.name:XDS.name);const kr=xdKeyRows(X,title,codes,plans);
   const wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet(kr.rows);ws['!cols']=[{wch:8},{wch:9},...codes.map(()=>({wch:8}))];XLSX.utils.book_append_sheet(wb,ws,'Bảng đáp án');
   const ws2=XLSX.utils.aoa_to_sheet(kr.map);ws2['!cols']=[{wch:8},{wch:36},{wch:6},{wch:9},{wch:13}];XLSX.utils.book_append_sheet(wb,ws2,'Đối chiếu câu');
   zip.file('Dap_an.xlsx',XLSX.write(wb,{type:'array',bookType:'xlsx'}));
-  const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE'});
-  XDS.done={codes,rows:kr.rows,tpl,title};
+  const nm=subj.name||XDS.name;
+  XDS.done={sig,codes,rows:kr.rows,tpl,title,all,zip,zipBlob:null,allName:asciiName((codes.length>1?'De_tong_hop_':'De_')+nm)+'.docx',zipName:asciiName('Xao_de_'+nm)+'.zip'};
   const miss=X.parts.filter(P=>P.kind<4).reduce((s,P)=>s+P.qs.filter(q=>!q.key).length,0);
-  out.innerHTML=`<div class="card"><div class="okbox">Đã tạo ${codes.length} mã đề: <b>${codes.join(', ')}</b>.</div>
-   ${codes.length>1?`<button class="btn pri" id="xdAll">${ICON.exp} Tải file đề tổng hợp ${codes.length} mã đề (1 file Word, in một lần)</button>`:''}
-   <button class="btn pri" id="xdExam">${ICON.cam} Đưa đáp án vào app chấm ngay</button>
-   ${codes.length>1?`<label class="f">Mỗi đề có mấy trang? <span class="note">(mở 1 mã đề, xem dòng "Đề có … trang")</span><select class="in" id="xdPages"><option value="0">Chưa xem</option>${[1,2,3,4,5,6,7,8].map(k=>`<option value="${k}">${k} trang${k%2?' → thêm 1 trang trắng sau mỗi đề':''}</option>`).join('')}</select></label>
-   <div class="note" id="xdPgNote">Chọn số trang để app thêm trang trắng thật vào file gộp khi đề có 3, 5… trang, in 2 mặt không bị dính đề này vào mặt sau đề kia. Khi chưa chọn, Word vẫn tự chèn trang trắng lúc in (chỉ thấy ở Tệp → In).</div>`:''}
-   ${miss?`<div class="warnbox">Còn ${miss} câu chưa có đáp án nên bảng đáp án để trống các câu đó.</div>`:''}
-   <button class="btn" id="xdSave">${ICON.exp} Tải thêm từng mã đề riêng và đáp án Excel (.zip)</button></div>`;
-  const base=asciiName('Tat_ca_ma_de_'+(subj.name||XDS.name));let allCur=all,blobCur=blob;{const b=$('#xdAll');if(b)b.onclick=()=>saveFile(base+'.docx',allCur);}
-  {const ps=$('#xdPages');if(ps)ps.onchange=async()=>{const k=+ps.value;ps.disabled=true;
-   try{allCur=await xdMergeDocx(blobs,{pages:k});zip.file('Tat_ca_ma_de.docx',allCur);blobCur=await zip.generateAsync({type:'blob',compression:'DEFLATE'});XDS.lastZip=blobCur;
-    $('#xdPgNote').textContent=k%2?`Đã thêm 1 trang trắng sau mỗi đề (${k} trang → ${k+1} trang khi in). Bấm "Tải file đề tổng hợp" ở trên để tải.`:k?'Đề có số trang chẵn nên không cần thêm trang trắng.':'Word sẽ tự chèn trang trắng lúc in.';}
-   catch(e){toast('Không tạo lại được file gộp: '+e.message);}ps.disabled=false;};}
-  const fname=asciiName('Xao_de_'+(subj.name||XDS.name))+'.zip';$('#xdSave').onclick=()=>saveFile(fname,blobCur);$('#xdExam').onclick=xdToExam;
-  // không tự tải .zip nữa: giáo viên chỉ cần bấm tải 1 file đề tổng hợp
-  XDS.lastZip=blob;if(codes.length<2)await saveFile(fname,blob);out.scrollIntoView({behavior:'smooth',block:'start'});
- }catch(err){out.innerHTML=`<div class="warnbox">Không tạo được đề: ${esc(err.message)}</div>`;console.error(err);}
- btn.disabled=false;}
+  const pg=[...new Set(est.map(e=>e?e.pages:0))];const odd=pages.filter(p=>p%2===1).length,uns=est.filter(e=>!e||!e.sure).length;
+  const pgTxt=codes.length<2||!est.some(Boolean)?'':
+   odd?` Mỗi đề khoảng ${pg.join(' hoặc ')} trang: đã thêm 1 trang trắng sau ${odd===codes.length?'mỗi đề':odd+' đề có số trang lẻ'} để in 2 mặt không dính đề.`:` Mỗi đề ${pg.join(' hoặc ')} trang (chẵn) nên không cần trang trắng.`;
+  out.innerHTML=`<div class="okbox">Đã tạo ${codes.length} mã đề: <b>${codes.join(', ')}</b>.${pgTxt}</div>${miss?`<div class="warnbox">Còn ${miss} câu chưa có đáp án nên bảng đáp án để trống các câu đó.</div>`:''}`;
+  return XDS.done;
+ }catch(err){out.innerHTML=`<div class="warnbox">Không tạo được đề: ${esc(err.message)}</div>`;console.error(err);return null;}}
 // Điểm mỗi câu Phần I ghi trong phần đáp án của đề (vd "Mỗi câu trả lời đúng thí sinh được 0,3 điểm"); không ghi thì 0,25
 function xdP1pt(){const X=XDS&&XDS.X;if(!X)return 0.25;let part=0;
  for(const b of X.keyBlocks||[]){const t=nfc(String(b.text||'')).replace(/\s+/g,' ');const pm=t.match(/PH[ẦA]N\s+([IVX]+)\b/i);if(pm)part=pm[1].toUpperCase();
@@ -3402,6 +3507,6 @@ V.guide=async()=>({title:'Hướng dẫn',html:`
 window.__ctUpdated=()=>{modal(`<h2>App vừa được cập nhật</h2><div class="note">Đã tải bản mới nhất của app ChamthiQM. Tải lại để dùng ngay, dữ liệu vẫn giữ nguyên.</div><div class="row" style="justify-content:flex-end"><button class="btn" data-m="x">Để sau</button><button class="btn pri" data-m="r">Tải lại</button></div>`,a=>{if(a==='r')location.reload();});};
 window.__ctBack=()=>{if(window.__ctBackHook&&window.__ctBackHook())return true;const lv=document.querySelector('.live');if(lv){const b=lv.querySelector('#lStop,#qStop');if(b)b.click();return true;}const md=document.querySelector('.modal');if(md){md.remove();return true;}if(S.stack.length>1){back();return true;}return false;};
 (async()=>{if(location.hash.startsWith('#kq=')){viewerBoot();return;}await DB.open();await loadAll();S.stack=[{v:'home',p:{}}];render();})();
-window.__ct={go:(...a)=>go(...a),S:()=>S,xd:{readPdf:(...a)=>xdReadPdf(...a),parsePdf:(...a)=>xdParsePdf(...a),buildPdf:(...a)=>xdBuildPdfDocx(...a),read:(...a)=>xdReadDocx(...a),parse:(...a)=>xdParse(...a),build:(...a)=>xdBuildDocx(...a),rows:(...a)=>xdKeyRows(...a),plan:(...a)=>xdPlan(...a)},dbg:{readFills,readQM,findMarkers,markerQuads,homography,readCode,warpGray,FMT,toGray,liveGuide,liveHits,liveQuad,deriveMade,issuesOf,drawOverlay},TPLS,lay,drawSheet,analyzeCanvas,grade,eqAns,DB,loadAll,fontsReady};
+window.__ct={estPages:b=>xdEstimatePages(b),mkSheet:async(tpl,code)=>{const F=lay(tpl).F,wEmu=STD.tw*635;return{png:await xdSheetPng(tpl,code,""),w:wEmu,h:Math.round(wEmu*F.H/F.W),half:smallF(F)};},go:(...a)=>go(...a),S:()=>S,xd:{readPdf:(...a)=>xdReadPdf(...a),parsePdf:(...a)=>xdParsePdf(...a),buildPdf:(...a)=>xdBuildPdfDocx(...a),read:(...a)=>xdReadDocx(...a),parse:(...a)=>xdParse(...a),build:(...a)=>xdBuildDocx(...a),rows:(...a)=>xdKeyRows(...a),plan:(...a)=>xdPlan(...a)},dbg:{readFills,readQM,findMarkers,markerQuads,homography,readCode,warpGray,FMT,toGray,liveGuide,liveHits,liveQuad,deriveMade,issuesOf,drawOverlay},TPLS,lay,drawSheet,analyzeCanvas,grade,eqAns,DB,loadAll,fontsReady};
 </script>
 </body></html>
