@@ -1683,7 +1683,7 @@ V.exam=async(p)=>{window.__autoLive=true;
  <div class="menu">
  ${mi('key','Đáp án',nk?nk+' mã đề: '+Object.keys(e.keys).sort().join(', '):'Chưa có đáp án','keys',P)}
  ${mi('exp','Xuất kết quả','Bảng điểm Excel, thư mục ảnh bài làm','export',P)}
- ${mi('chart','Thống kê','Phổ điểm, tỉ lệ đúng từng câu','stats',P)}
+ ${mi('chart','Thống kê · Phổ điểm','Xếp loại, phổ điểm, câu học sinh sai nhiều','stats',P)}
  ${mi('class','Chọn lớp học',cl.length?'Lớp '+cl.map(c=>c.name).join(', ')+' · '+cl.reduce((a,c)=>a+c.students.length,0)+' học sinh':'Chưa gắn lớp · có thể chọn nhiều lớp','pickClass',P)}
  </div>
  <button class="btn danger" id="exDel2">${ICON.trash} Xóa bài kiểm tra này</button>`,after(){$('#exDel2').onclick=()=>deleteExam(e);}};
@@ -1713,7 +1713,7 @@ V.keys=async(p)=>{
  after(){$('#kTpl').onclick=()=>keyTemplate(e);$('#kQr').onclick=()=>showKeyQR(e);}};
 };
 function emptyKey(e){return{p1:Array(e.n1).fill(''),p2:Array.from({length:e.n2},()=>[null,null,null,null]),p3:Array(e.n3).fill('')};}
-function fitKey(e,k){const n=emptyKey(e);for(let i=0;i<e.n1;i++)n.p1[i]=k.p1[i]||'';for(let i=0;i<e.n2;i++)n.p2[i]=(k.p2[i]||[null,null,null,null]).slice(0,4);for(let i=0;i<e.n3;i++)n.p3[i]=k.p3[i]||'';return n;}
+function fitKey(e,k){const n=emptyKey(e);if(k.src)n.src=JSON.parse(JSON.stringify(k.src));for(let i=0;i<e.n1;i++)n.p1[i]=k.p1[i]||'';for(let i=0;i<e.n2;i++)n.p2[i]=(k.p2[i]||[null,null,null,null]).slice(0,4);for(let i=0;i<e.n3;i++)n.p3[i]=k.p3[i]||'';return n;}
 V.keyEdit=async(p)=>{
  const e=exById(p.id);const k=fitKey(e,p.made&&e.keys[p.made]?e.keys[p.made]:(p.draft||emptyKey(e)));
  const p1=Array.from({length:e.n1},(_,i)=>`<div class="kq"><span class="n">${i+1}</span>${[...LETTERS].map(L=>`<button class="tg${k.p1[i]===L?' on':''}" data-q="${i}" data-v="${L}" aria-pressed="${k.p1[i]===L}">${L}</button>`).join('')}</div>`).join('');
@@ -1781,7 +1781,14 @@ function parseQMRows(rows){
   if(any)out[m]=k;}
  return Object.keys(out).length?{keys:out,cnt}:null;
 }
-function parseKeySheets(e,sheets){
+// Bảng "Đối chiếu câu" (file đáp án do app xáo đề tạo ra): câu thứ i của mỗi mã đề là câu nào ở đề gốc → thống kê gộp mọi mã đề theo câu đề gốc
+function attachSrc(keys,sheets){for(const{rows}of sheets){const h=(rows||[]).findIndex(r=>r&&String(r[4]||'').trim()==='Câu ở đề gốc');if(h<0)continue;
+  for(const r of rows.slice(h+1)){if(!r)continue;const m=String(r[0]||'').trim(),pm=String(r[1]||'').trim().match(/^PHẦN (I{1,3})\./),i=+r[2]-1,o=+r[4]-1;
+   if(!pm||!(i>=0)||!(o>=0))continue;const km=Object.keys(keys).find(x=>x===m||+x===+m);if(!km)continue;
+   const k=keys[km];k.src=k.src||{p1:[],p2:[],p3:[]};k.src[['p1','p2','p3'][pm[1].length-1]][i]=o;}}
+ return keys;}
+function parseKeySheets(e,sheets){return attachSrc(parseKeySheets0(e,sheets),sheets);}
+function parseKeySheets0(e,sheets){
  const ml=e.madeLen||3,keys={},madeOk=m=>{m=String(m||'').trim();return /^\d+$/.test(m)&&m.length<=ml?m.padStart(ml,'0'):'';};
  const get=m=>keys[m]||(keys[m]=emptyKey(e));
  for(const{rows}of sheets){
@@ -1878,7 +1885,9 @@ async function liveQR(onText){
 function keyQRString(e){
  const pts=[e.p1pt,e.p3pt,...p2of(e)].join('_');
  const ks=Object.keys(e.keys).sort().map(m=>{const k=e.keys[m];return m+':'+k.p1.slice(0,e.n1).map(x=>x||'-').join('')+':'+k.p2.slice(0,e.n2).map(r=>r.map(v=>v==null?'-':v?'D':'S').join('')).join('')+':'+k.p3.slice(0,e.n3).map(x=>encodeURIComponent(x||'')).join('!');});
- return['CTD1',encodeURIComponent(e.name),e.tpl,[e.n1,e.n2,e.n3].join('_'),e.madeLen||3,pts,ks.join(';')].join('~');
+ const B64='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_',enc=(a,n)=>{let t='';for(let i=0;i<n;i++){const v=a&&a[i];if(!(v>=0&&v<64))return null;t+=B64[v];}return t;};
+ const sm=Object.keys(e.keys).sort().map(m=>{const r=e.keys[m].src;if(!r)return null;const a=enc(r.p1,e.n1),b=enc(r.p2,e.n2),c=enc(r.p3,e.n3);return a!=null&&b!=null&&c!=null?m+':'+a+'.'+b+'.'+c:null;}).filter(Boolean);
+ const out=['CTD1',encodeURIComponent(e.name),e.tpl,[e.n1,e.n2,e.n3].join('_'),e.madeLen||3,pts,ks.join(';')];if(sm.length)out.push(sm.join(';'));return out.join('~');
 }
 function parseKeyQR(t){
  const p=String(t||'').trim().split('~');if(p[0]!=='CTD1'||p.length<7)return null;
@@ -1887,6 +1896,8 @@ function parseKeyQR(t){
  const keys={};for(const item of p[6].split(';').filter(Boolean)){const[m,a,b,c]=item.split(':');if(!/^\d+$/.test(m))continue;
   const k={p1:Array.from({length:n1},(_,i)=>{const ch=(a||'')[i];return 'ABCD'.includes(ch)&&ch?ch:'';}),p2:Array.from({length:n2},(_,i)=>[0,1,2,3].map(s=>{const ch=(b||'')[i*4+s];return ch==='D'?true:ch==='S'?false:null;})),p3:Array.from({length:n3},(_,i)=>decodeURIComponent(((c||'').split('!')[i])||''))};
   keys[m]=k;}
+ if(p[7]){const B64='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_';for(const it of p[7].split(';')){const[m,v]=it.split(':');if(!keys[m]||!v)continue;const[a,b,c]=v.split('.');
+  keys[m].src={p1:[...(a||'')].map(ch=>B64.indexOf(ch)),p2:[...(b||'')].map(ch=>B64.indexOf(ch)),p3:[...(c||'')].map(ch=>B64.indexOf(ch))};}}
  return{name:decodeURIComponent(p[1]),tpl:p[2],n1,n2,n3,madeLen,p1pt:pts[0],p3pt:pts[1],p2pts:pts.slice(2,6),keys};
 }
 async function applyKeyQR(e,t){
@@ -3169,7 +3180,7 @@ async function xdEnsure(subj){const sig=xdSig();if(XDS.done&&XDS.done.sig===sig)
   const ws2=XLSX.utils.aoa_to_sheet(kr.map);ws2['!cols']=[{wch:8},{wch:36},{wch:6},{wch:9},{wch:13}];XLSX.utils.book_append_sheet(wb,ws2,'Đối chiếu câu');
   zip.file('Dap_an.xlsx',XLSX.write(wb,{type:'array',bookType:'xlsx'}));
   const nm=subj.name||XDS.name;
-  XDS.done={sig,codes,rows:kr.rows,tpl,title,all,zip,zipBlob:null,allName:asciiName((codes.length>1?'De_tong_hop_':'De_')+nm)+'.docx',zipName:asciiName('Xao_de_'+nm)+'.zip'};
+  XDS.done={sig,codes,rows:kr.rows,map:kr.map,tpl,title,all,zip,zipBlob:null,allName:asciiName((codes.length>1?'De_tong_hop_':'De_')+nm)+'.docx',zipName:asciiName('Xao_de_'+nm)+'.zip'};
   const miss=X.parts.filter(P=>P.kind<4).reduce((s,P)=>s+P.qs.filter(q=>!q.key).length,0);
   const pg=[...new Set(est.map(e=>e?e.pages:0))];const odd=pages.filter(p=>p%2===1).length,uns=est.filter(e=>!e||!e.sure).length;
   const pgTxt=codes.length<2||!est.some(Boolean)?'':
@@ -3183,7 +3194,7 @@ function xdP1pt(){const X=XDS&&XDS.X;if(!X)return 0.25;let part=0;
   if(part!=='I')continue;const m=t.match(/m[ỗo]i\s+c[âa]u[^()]{0,60}?(\d+(?:[.,]\d+)?)\s*đi[ểe]m/i);if(m){const v=+m[1].replace(',','.');if(v>0&&v<=2)return v;}}
  return 0.25;}
 function xdToExam(){const d=XDS&&XDS.done;if(!d)return;const sheets=[{rows:d.rows}];const I=inspectKeyFile(sheets);const[n1,n2,n3]=I.counts;
- const ml=String(d.codes[0]).length,keys=parseKeySheets({n1,n2,n3,madeLen:ml},sheets);let miss=0;for(const m in keys){const k=keys[m];miss+=k.p1.filter(x=>!x).length+k.p2.flat().filter(x=>x==null).length+k.p3.filter(x=>!x).length;}
+ const ml=String(d.codes[0]).length,keys=attachSrc(parseKeySheets0({n1,n2,n3,madeLen:ml},sheets),d.map?[{rows:d.map}]:[]);let miss=0;for(const m in keys){const k=keys[m];miss+=k.p1.filter(x=>!x).length+k.p2.flat().filter(x=>x==null).length+k.p3.filter(x=>!x).length;}
  const sub=xdSubject().sub;go('examForm',{pre:{file:XDS.name,name:xdExamName().slice(0,80),tpl:d.tpl||(sub||'tong'),n1,n2,n3,madeLen:ml,p1pt:xdP1pt(),p3pt:sub==='toan'?0.5:0.25,keys,made:Object.keys(keys).sort(),miss}});}
 
 /* ---------- Bài đã chấm ---------- */
@@ -3306,6 +3317,7 @@ V.results=async(p)=>{
  const rows=rs.map(r=>resRow(e,r)).join('');
  const P=x=>esc(JSON.stringify({...p,...x}));
  return{title:'Bài đã chấm · '+e.name,html:`
+ <button class="btn" style="width:100%;margin-bottom:10px" data-go="stats" data-p='${esc(JSON.stringify({id:e.id}))}'>${ICON.chart||''} Thống kê · Phổ điểm · Câu sai nhiều</button>
  <div class="row"><label class="f grow">Lọc<select class="in" id="rF"><option value="all">Tất cả</option><option value="issue"${f==='issue'?' selected':''}>Cần kiểm tra</option>${mades.map(m=>`<option value="${esc(m)}"${f===m?' selected':''}>Mã đề ${esc(m)}</option>`).join('')}</select></label>
  <label class="f grow">Sắp xếp<select class="in" id="rS"><option value="new">Mới chấm trước</option><option value="sbd"${so==='sbd'?' selected':''}>Theo SBD</option><option value="hi"${so==='hi'?' selected':''}>Điểm cao → thấp</option><option value="lo"${so==='lo'?' selected':''}>Điểm thấp → cao</option></select></label></div>
  <div class="note num">${rs.length} bài</div>
@@ -3436,22 +3448,48 @@ V.export=async(p)=>{
 
 /* ---------- Thống kê ---------- */
 V.stats=async(p)=>{
- const e=exById(p.id),all=(await DB.byExam(e.id)).filter(r=>r.score);const mades=[...new Set(all.map(r=>r.ans.made))].sort();
- const md=p.md&&mades.includes(p.md)?p.md:mades[0];
- if(!all.length)return{title:'Thống kê · '+e.name,html:'<div class="empty"><b>Chưa có bài đã chấm điểm</b><span>Thống kê hiện ra khi có bài đã chấm và có đáp án.</span></div>'};
- const sc=all.map(r=>r.score.total),n=sc.length,avg=sc.reduce((a,b)=>a+b,0)/n,top=e.scale10?10:examMax(e);
- const bins=Array(10).fill(0);sc.forEach(s=>{bins[Math.min(9,Math.floor(s/top*10))]++;});const bm=Math.max(...bins,1);
- const ge5=sc.filter(s=>s>=top/2).length;
- const rs=all.filter(r=>r.ans.made===md),key=e.keys[md];
- let qb='';if(key&&rs.length){for(let i=0;i<e.n1;i++){const c=rs.filter(r=>r.ans.p1[i]===key.p1[i]).length,pc=Math.round(c/rs.length*100);qb+=`<div class="qbar"><span>Câu ${i+1}</span><span class="tr"><span class="fl${pc<50?' lo':''}" style="width:${pc}%;display:block"></span></span><span>${pc}%</span></div>`;}
-  for(let i=0;i<e.n2;i++){const c=rs.reduce((a,r)=>a+r.score.p2c[i],0),pc=Math.round(c/(rs.length*4)*100);qb+=`<div class="qbar"><span>II.${i+1}</span><span class="tr"><span class="fl${pc<50?' lo':''}" style="width:${pc}%;display:block"></span></span><span>${pc}%</span></div>`;}
-  for(let i=0;i<e.n3;i++){const c=rs.filter(r=>eqAns(r.ans.p3[i],key.p3[i])).length,pc=Math.round(c/rs.length*100);qb+=`<div class="qbar"><span>III.${i+1}</span><span class="tr"><span class="fl${pc<50?' lo':''}" style="width:${pc}%;display:block"></span></span><span>${pc}%</span></div>`;}}
- return{title:'Thống kê · '+e.name,html:`
- <div class="tiles"><div class="tile"><div class="k">Số bài</div><div class="v">${n}</div></div><div class="tile"><div class="k">Trung bình</div><div class="v">${fmt(avg)}</div></div><div class="tile"><div class="k">Cao nhất</div><div class="v">${fmt(Math.max(...sc))}</div></div><div class="tile"><div class="k">Thấp nhất</div><div class="v">${fmt(Math.min(...sc))}</div></div><div class="tile"><div class="k">Từ ${fmt(top/2)} trở lên</div><div class="v">${Math.round(ge5/n*100)}%</div></div></div>
- <div class="card"><h3>Phổ điểm</h3><div class="hist">${bins.map((b,i)=>`<div class="c"><em>${b||''}</em><div class="b" style="height:${b/bm*100}%"></div><span>${fmt(i*top/10)}</span></div>`).join('')}</div><div class="note">Mỗi cột là khoảng ${fmt(top/10)} điểm, tính từ mốc ghi bên dưới.</div></div>
- <div class="card"><div class="row"><h3 class="grow">Tỉ lệ đúng từng câu</h3><select class="in" id="stM" style="width:auto">${mades.map(m=>`<option${m===md?' selected':''}>${esc(m)}</option>`).join('')}</select></div>
- <div class="note num">Mã đề ${esc(md)} · ${rs.length} bài. Câu dưới 50% tô màu đỏ.</div><div class="kp">${qb||'<div class="note">Mã đề này chưa có đáp án.</div>'}</div></div>`,
- after(){const s=$('#stM');if(s)s.onchange=ev=>replace('stats',{...p,md:ev.target.value});}};
+ const e=exById(p.id),all0=(await DB.byExam(e.id)).filter(r=>r.score),top=e.scale10?10:examMax(e);
+ const T='Thống kê · '+e.name;
+ if(!all0.length)return{title:T,html:'<div class="empty"><b>Chưa có bài đã chấm điểm</b><span>Thống kê hiện ra khi có bài đã chấm và có đáp án.</span></div>'};
+ const clsL=[...new Set(all0.map(r=>r.cls).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'vi',{numeric:true}));
+ const cf=p.cls&&clsL.includes(p.cls)?p.cls:'';const all=cf?all0.filter(r=>r.cls===cf):all0;
+ const mades=[...new Set(all.map(r=>r.ans.made))].filter(m=>e.keys[m]).sort();
+ // gộp mọi mã đề theo câu ở đề gốc khi mọi mã đề có bảng đối chiếu câu (đề xáo bằng app)
+ const mapOK=mades.length>0&&mades.every(m=>{const r=e.keys[m].src;return r&&[['p1',e.n1],['p2',e.n2],['p3',e.n3]].every(([k,n])=>{for(let i=0;i<n;i++)if(!((r[k]||[])[i]>=0&&(r[k]||[])[i]<n))return false;return true;});});
+ const md=p.md&&(mades.includes(p.md)||(p.md==='*'&&mapOK))?p.md:(mapOK?'*':mades[0]);
+ const sc=all.map(r=>r.score.total),n=sc.length,avg=sc.reduce((a,b)=>a+b,0)/n,on10=s=>top?Math.round(s/top*10*1000)/1000:0;
+ // xếp loại theo thang 10
+ const BANDS=[['Giỏi','từ 8 trở lên',s=>s>=8,'var(--ok)'],['Khá','6,5 đến dưới 8',s=>s>=6.5&&s<8,'#3d8bd9'],['Trung bình','5 đến dưới 6,5',s=>s>=5&&s<6.5,'#d9a400'],['Yếu','3,5 đến dưới 5',s=>s>=3.5&&s<5,'#e07b2a'],['Kém','dưới 3,5',s=>s<3.5,'var(--bad)']];
+ const bandC=BANDS.map(B=>sc.filter(s=>B[2](on10(s))).length);
+ const pct=x=>Math.round(x/n*1000)/10;
+ const bins=Array(10).fill(0);sc.forEach(s=>{bins[Math.min(9,Math.floor(on10(s)))]++;});const bm=Math.max(...bins,1);
+ // tỉ lệ đúng từng câu (ô khoanh vàng chưa được giáo viên cộng điểm thì chưa tính đúng, giống cách tính điểm)
+ const rs=md==='*'?all.filter(r=>e.keys[r.ans.made]):all.filter(r=>r.ans.made===md);
+ const Q=[],add=(i,part)=>{const q={n:i+1,part,ok:0,tot:0,wrong:{}};Q.push(q);return q;};
+ const q1=[],q2=[],q3=[];for(let i=0;i<e.n1;i++)q1.push(add(i,'I'));for(let i=0;i<e.n2;i++)q2.push(add(i,'II'));for(let i=0;i<e.n3;i++)q3.push(add(i,'III'));
+ for(const r of rs){const key=e.keys[r.ans.made],skip=pendOf(r.ans),src=md==='*'?key.src:null,o=(k,i)=>src?src[k][i]:i;
+  for(let i=0;i<e.n1;i++){const q=q1[o('p1',i)],a=r.ans.p1[i]||'',ok=!!a&&a===key.p1[i]&&!skip.has('Phần I câu '+(i+1));q.tot++;if(ok)q.ok++;else{const w=a||'bỏ trống';q.wrong[w]=(q.wrong[w]||0)+1;}}
+  for(let i=0;i<e.n2;i++){const q=q2[o('p2',i)];for(let j=0;j<4;j++){const kk=key.p2[i]&&key.p2[i][j];if(kk==null)continue;q.tot++;if((r.ans.p2[i]||[])[j]===(kk?'D':'S')&&!skip.has(`Phần II câu ${i+1}${'abcd'[j]}`))q.ok++;}}
+  for(let i=0;i<e.n3;i++){const q=q3[o('p3',i)];q.tot++;if(eqAns(r.ans.p3[i],key.p3[i])&&!skip.has('Phần III câu '+(i+1)))q.ok++;}}
+ const QQ=Q.filter(q=>q.tot);QQ.forEach(q=>q.pc=Math.round(q.ok/q.tot*100));
+ const so=p.so==='lo'?'lo':'no',listQ=so==='lo'?QQ.slice().sort((a,b)=>a.pc-b.pc):QQ;
+ // đáp án sai học sinh hay chọn (chỉ khi xem theo một mã đề: các mã đề khác nhau đã đảo thứ tự phương án)
+ const wrongTxt=q=>{if(md==='*'||q.part!=='I'||q.pc===100)return'';const w=Object.entries(q.wrong).sort((a,b)=>b[1]-a[1])[0];return w?`hay chọn sai: ${esc(w[0])} (${Math.round(w[1]/q.tot*100)}%)`:'';};
+ const qrow=q=>{const w=wrongTxt(q);return`<div class="qbar"><span>${q.part}.${q.n}</span><span class="tr"><span class="fl${q.pc<50?' lo':''}" style="width:${q.pc}%;display:block"></span></span><span>${q.pc}%</span></div>${w?`<div class="note" style="margin:-4px 0 2px 64px;font-size:12px">${w}</div>`:''}`;};
+ const hard=QQ.slice().sort((a,b)=>a.pc-b.pc).filter(q=>q.pc<50).slice(0,6);
+ const selCls=clsL.length>1?`<label class="f grow">Lớp<select class="in" id="stC"><option value="">Tất cả lớp</option>${clsL.map(c=>`<option${c===cf?' selected':''}>${esc(c)}</option>`).join('')}</select></label>`:'';
+ const selMd=mades.length>1||mapOK?`<label class="f grow">Xem theo<select class="in" id="stM">${mapOK?`<option value="*"${md==='*'?' selected':''}>Đề gốc · mọi mã</option>`:''}${mades.map(m=>`<option value="${esc(m)}"${m===md?' selected':''}>Mã đề ${esc(m)}</option>`).join('')}</select></label>`:'';
+ const conv=top===10?'':' (quy về thang 10)';
+ return{title:T,html:`
+ ${selCls?`<div class="row">${selCls}</div>`:''}
+ <div class="tiles"><div class="tile"><div class="k">Số bài</div><div class="v">${n}</div></div><div class="tile"><div class="k">Điểm trung bình</div><div class="v">${fmt(r2(avg))}</div></div><div class="tile"><div class="k">Cao nhất</div><div class="v">${fmt(Math.max(...sc))}</div></div><div class="tile"><div class="k">Thấp nhất</div><div class="v">${fmt(Math.min(...sc))}</div></div><div class="tile"><div class="k">Đạt từ ${fmt(top/2)} trở lên</div><div class="v">${fmt(pct(sc.filter(s=>on10(s)>=5).length))}%</div></div></div>
+ <div class="card"><h3>Xếp loại${conv}</h3><div class="kp">${BANDS.map((B,i)=>`<div class="qbar" style="grid-template-columns:90px minmax(0,1fr) 96px"><span><b>${B[0]}</b></span><span class="tr"><span style="width:${pct(bandC[i])}%;display:block;height:100%;background:${B[3]}"></span></span><span>${bandC[i]} bài · ${fmt(pct(bandC[i]))}%</span></div>`).join('')}</div><div class="note">${BANDS.map(B=>B[0]+': '+B[1]).join(' · ')}</div></div>
+ <div class="card"><h3>Phổ điểm${conv}</h3><div class="hist">${bins.map((b,i)=>`<div class="c"><em>${b||''}</em><div class="b" style="height:${b/bm*100}%"></div><span>${i}</span></div>`).join('')}</div><div class="note">Số bài theo từng khoảng điểm: cột "7" là từ 7 đến dưới 8, cột "9" gồm cả điểm 10.</div></div>
+ ${rs.length?`<div class="card"><h3>Tỉ lệ làm đúng từng câu</h3><div class="row">${selMd}<label class="f grow">Sắp xếp<select class="in" id="stS"><option value="no">Theo thứ tự câu</option><option value="lo"${so==='lo'?' selected':''}>Sai nhiều nhất trước</option></select></label></div>
+ <div class="note num">${md==='*'?`Gộp ${rs.length} bài của mọi mã đề, số câu theo đề gốc.`:`Mã đề ${esc(md)} · ${rs.length} bài.`} Câu đúng dưới 50% tô đỏ. Phần II tính theo từng ý a, b, c, d.</div>
+ ${hard.length?`<div class="warnbox">Học sinh sai nhiều nhất: ${hard.map(q=>`Phần ${q.part} câu ${q.n} (${q.pc}% đúng)`).join(', ')}</div>`:''}
+ <div class="kp">${listQ.map(qrow).join('')}</div></div>`:''}`,
+ after(){const g=x=>replace('stats',{...p,...x});const c=$('#stC');if(c)c.onchange=ev=>g({cls:ev.target.value});const m=$('#stM');if(m)m.onchange=ev=>g({md:ev.target.value});const t=$('#stS');if(t)t.onchange=ev=>g({so:ev.target.value});}};
 };
 
 /* ---------- Lớp học ---------- */
