@@ -1,6 +1,6 @@
 {
- "name": "ChamthiQM – Chấm thi trắc nghiệm",
- "short_name": "ChamthiQM",
+ "name": "TKMark – Chấm trắc nghiệm bằng điện thoại",
+ "short_name": "TKMark",
  "lang": "vi",
  "start_url": "./",
  "scope": "./",
