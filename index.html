@@ -780,15 +780,21 @@ const TPLS={
  tong:{id:'tong',code:5,fmt:'g',fn:'Tong-hop',short:'Tổng hợp',subjects:'Mọi môn · kiểm tra thường xuyên, số câu tùy chọn',p1:40,p2:8,p3:6,p3pt:0.25},
  tx:{id:'tx',code:6,fmt:'h2',fn:'Tong-hop-nua-trang',short:'Tổng hợp nửa trang',subjects:'Mọi môn · kiểm tra thường xuyên, không có Phần III',p1:40,p2:8,p3:0,p3pt:0.25},
  qm:{id:'qm',code:101,fmt:'qm',external:true,fn:'QM-2025-Su-Tin-CN-GDPL',short:'Phiếu QM 2025 – Sử, Tin, CN, GDPL',subjects:'Phiếu in sẵn của app Chấm Thi QM (chỉ quét, không tải mẫu): mã đề 3 số',p1:24,p2:6,p3:0,p3pt:0.25,madeCols:3},
+ bgd:{id:'bgd',code:102,fmt:'bgd',external:true,fn:'Bo-GDDT-2025',short:'Phiếu Bộ GD&ĐT 2025',subjects:'Phiếu thi tốt nghiệp THPT của Bộ GD&ĐT, dùng chung mọi môn (chỉ quét, không tải mẫu): SBD 8 số, mã đề 4 cột',p1:40,p2:8,p3:6,p3pt:0.25,madeCols:4},
  nn:{id:'nn',code:4,fmt:'t3',fn:'Ngoai-ngu',short:'Ngoại ngữ',subjects:'Tiếng Anh và các môn ngoại ngữ',p1:40,p2:0,p3:0,p3pt:0.25},
 };
 // Mẫu phiếu bản cũ (in trước 15/11/2026): vẫn nhận dạng và chấm được
 const TPLS1={toan:{...TPLS.toan,fmt:'a4'},khtn:{...TPLS.khtn,fmt:'a4'},xh:{...TPLS.xh,fmt:'a5'},tong:{...TPLS.tong,fmt:'a4'},tx:{...TPLS.tx,fmt:'a5'},nn:{...TPLS.nn,fmt:'a5'}};
-const TPL_IDS=['toan','khtn','xh','nn','tong','tx','qm'];
+const TPL_IDS=['toan','khtn','xh','nn','tong','tx','qm','bgd'];
 const OWN_IDS=TPL_IDS.filter(id=>!TPLS[id].external);
 const RB=2.1; // bán kính ô tô (mm)
 // Khổ phiếu: A4 đứng, hoặc nửa A4 (in 2 phiếu một tờ rồi cắt đôi). MK: tâm 4 ô định vị theo chiều kim đồng hồ; CODE: ô neo + 3 bit mã mẫu
 const FMT={
+ // Phiếu trả lời trắc nghiệm thi tốt nghiệp THPT từ 2025 của Bộ GD&ĐT (Công văn 1239/BGDĐT-QLCL): đo từ mẫu phiếu công bố.
+ // Ô tròn in màu hồng đỏ → đọc trên kênh xanh lá. Nhận diện bằng 11 vạch đen cạnh phải + 6 ô vuông giữa hai cạnh.
+ bgd:{id:'bgd',W:209.73,H:296.29,MK:[[7.0, 7.0], [202.73, 7.0], [202.73, 289.29], [7.0, 289.29]],mks:3.73,CODE:[],cds:3,ring:3,rb:1.48,markHS:0.45,crop:[55.666, 51.432, 84.0, 8.0],
+  marks:[[202.597, 23.813], [202.598, 33.386], [202.598, 39.252], [202.598, 44.866], [202.598, 50.732], [202.598, 56.599], [202.598, 62.465], [202.598, 68.332], [202.598, 74.185], [202.598, 79.798], [202.598, 85.678], [7.367, 97.828], [202.721, 97.942], [7.377, 162.598], [202.732, 162.731], [6.998, 204.065], [202.733, 204.198]],
+  grid:{"sbd": [[145.961, 35.461], [4.03, 0.003], [0.0, 5.844]], "made": [[182.263, 35.486], [4.01, 0.003], [0.0, 5.844]], "p1": [[[22.924, 110.42], [8.315, 0.005], [0.0, 4.996]], [[69.892, 110.454], [8.315, 0.006], [0.0, 4.997]], [[116.855, 110.486], [8.314, 0.006], [0.0, 4.997]], [[163.814, 110.518], [8.315, 0.006], [0.0, 4.997]]], "p2": [[[22.924, 180.713], [8.314, 0.006], [0.0, 4.989]], [[39.553, 180.724], [8.315, 0.006], [0.0, 4.99]], [[69.892, 180.745], [8.315, 0.006], [0.0, 4.989]], [[86.521, 180.756], [8.315, 0.006], [0.0, 4.99]], [[116.855, 180.777], [8.314, 0.006], [0.0, 4.989]], [[133.484, 180.788], [8.315, 0.006], [0.0, 4.99]], [[163.815, 180.809], [8.315, 0.006], [0.0, 4.989]], [[180.444, 180.82], [8.315, 0.006], [0.0, 4.99]]], "p3": [[[21.833, 229.582], [4.994, 0.004], [0.0, 5.571]], [[51.809, 229.603], [4.995, 0.003], [0.0, 5.57]], [[81.798, 229.623], [4.995, 0.003], [0.0, 5.571]], [[111.756, 229.643], [4.995, 0.004], [0.0, 5.571]], [[141.743, 229.664], [4.995, 0.003], [0.0, 5.571]], [[171.711, 229.684], [4.995, 0.004], [0.0, 5.571]]]}},
  a4:{id:'a4',W:210,H:297,MK:[[13,13],[197,13],[197,284],[13,284]],mks:7,CODE:[[81,284],[93,284],[105,284],[117,284]],cds:4,ring:4.5,crop:[12,24,186,15]},
  // Phiếu QM 2025 (Sử, Tin, CN, GDPL) của app Chấm Thi QM: đo từ phiếu thật, đơn vị quy đổi để ô tròn cùng cỡ với phiếu của app.
  // Không có ô mã mẫu phiếu; nhận diện bằng 13 ô vuông nhỏ ở góc các phần.
@@ -818,8 +824,26 @@ function buildQM(t){
  G.p2.forEach((O,k)=>{newBlk('p2',k,k);const g=[O,G.p2UV[0],G.p2UV[1]];L.p2.push([0,1,2,3].map(r=>[bub(at(g,0,r),'p2',k),bub(at(g,1,r),'p2',k)]));});
  return L;
 }
+function buildBGD(t){
+ const F=fmtOf(t),G=F.grid,L={t,F,rb:F.rb,made:[],sbd:[],p1:[],p2:[],p3:[],blocks:[],blk:[],ops:[]};
+ let blk=-1;const newBlk=(kind,a,b)=>{L.blocks.push([]);L.blk.push({kind,a,b});return ++blk};
+ const at=([O,U,V],i,j)=>[O[0]+i*U[0]+j*V[0],O[1]+i*U[1]+j*V[1]];
+ const bub=([x,y],kind,qi)=>{const b={x,y,b:blk,kind,qi};L.blocks[blk].push(b);return b};
+ // ô SBD, mã đề có chữ số in sẵn (màu hồng, khá đậm trên kênh xanh lá): trừ nền theo từng chữ số, gộp chung 12 cột SBD + mã đề
+ const dig=(b,d)=>(b.grp='num',b.lab=String(d),b);
+ newBlk('made');for(let i=0;i<4;i++){L.made.push([]);for(let d=0;d<10;d++)L.made[i].push(dig(bub(at(G.made,i,d),'made',i),d));}
+ newBlk('sbd');for(let i=0;i<8;i++){L.sbd.push([]);for(let d=0;d<10;d++)L.sbd[i].push(dig(bub(at(G.sbd,i,d),'sbd',i),d));}
+ G.p1.forEach((g,k)=>{newBlk('p1',k*10,k*10+9);for(let r=0;r<10;r++){const q=k*10+r;L.p1[q]=[0,1,2,3].map(i=>bub(at(g,i,r),'p1',q));}});
+ G.p2.forEach((g,k)=>{newBlk('p2',k,k);L.p2.push([0,1,2,3].map(r=>[bub(at(g,0,r),'p2',k),bub(at(g,1,r),'p2',k)]));});
+ // Phần III: lưới 4 cột × 12 hàng (hàng dấu trừ, hàng dấu phẩy, 10 hàng chữ số)
+ G.p3.forEach((g,k)=>{newBlk('p3',k,k);const q={minus:null,comma:[null,null,null,null],digits:[[],[],[],[]]};
+  q.minus=bub(at(g,0,-2),'p3',k);q.comma[1]=bub(at(g,1,-1),'p3',k);q.comma[2]=bub(at(g,2,-1),'p3',k);
+  for(let j=0;j<4;j++)for(let d=0;d<10;d++)q.digits[j].push(bub(at(g,j,d),'p3',k));L.p3.push(q);});
+ return L;
+}
 function buildSheet(t){
  if(t.fmt==='qm')return buildQM(t);
+ if(t.fmt==='bgd')return buildBGD(t);
  const F=fmtOf(t),half=F.id==='a5';
  const ops=[],L={t,F,made:[],sbd:[],p1:[],p2:[],p3:[],blocks:[],blk:[]};
  const box=(x,y,w,h,lw=0.3)=>ops.push({k:'box',x,y,w,h,lw});
@@ -1042,7 +1066,7 @@ for(const id of TPL_IDS){if(SHEET2[id]){LAYS['3:'+id]={tpl:id,v:3,t:{...TPLS[id]
 LAYS['0:toan']={tpl:'toan',t:{...TPLS1.toan,legacy:true}};LAYS['0:khtn']={tpl:'khtn',t:{...TPLS1.khtn,legacy:true}};
 LAYS['1:toan'].alt='0:toan';LAYS['1:khtn'].alt='0:khtn';
 const layKey=k=>LAYS[k]?k:LAYS['3:'+k]?'3:'+k:k;
-const LAY={};const lay=k=>{k=layKey(k);return LAY[k]||(LAY[k]=(()=>{const D=LAYS[k],t=D.t;return t.fmt==='qm'?buildQM(t):D.v===3?buildSheet3(t):D.v===2?buildSheet2(t):buildSheet(t);})());};
+const LAY={};const lay=k=>{k=layKey(k);return LAY[k]||(LAY[k]=(()=>{const D=LAYS[k],t=D.t;return t.fmt==='qm'?buildQM(t):t.fmt==='bgd'?buildBGD(t):D.v===3?buildSheet3(t):D.v===2?buildSheet2(t):buildSheet(t);})());};
 // Bố cục của một bài đã chấm. Bài chấm 15–18/11/2026 lưu khóa là tên mẫu (vd 'toan') = mẫu bản 2; bài chấm trước nữa không lưu khóa = mẫu cũ
 const resLayKey=(ex,res)=>{const k=res&&res.lk;if(k&&LAYS[k])return k;if(k&&LAYS['2:'+k])return '2:'+k;return ex.tpl==='qm'?'qm':res&&res.lv&&LAYS['0:'+ex.tpl]?'0:'+ex.tpl:LAYS['1:'+ex.tpl]?'1:'+ex.tpl:layKey(ex.tpl);};
 // Bố cục phiếu giáo viên đang dùng cho bài kiểm tra (khung ngắm khi quét): bài tạo trước 15/11/2026 dùng mẫu cũ
@@ -1149,9 +1173,9 @@ function readCode(g,w,h,H,F){
 // Phiếu QM: 13 ô vuông nhỏ phải đen, xung quanh trắng (sai chiều xoay thì không khớp)
 function readQM(g,w,h,H,F){
  const sq=(mx,my,hs)=>{let t=0,n=0;for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){const[p,q]=hp(H,mx+i*hs/2,my+j*hs/2);t+=bil(g,w,h,p,q);n++;}return t/n;};
- let ok=0;for(const [x,y] of F.marks){const inner=sq(x,y,0.9),d=3;const ring=[[0,-d],[0,d],[-d,0],[d,0],[-d,-d],[d,-d],[-d,d],[d,d]].map(([dx,dy])=>sq(x+dx,y+dy,0.5)).sort((a,b)=>b-a);
+ let ok=0;const ih=F.markHS||0.9;for(const [x,y] of F.marks){const inner=sq(x,y,ih),d=3;const ring=[[0,-d],[0,d],[-d,0],[d,0],[-d,-d],[d,-d],[-d,d],[d,d]].map(([dx,dy])=>sq(x+dx,y+dy,0.5)).sort((a,b)=>b-a);
   const white=ring[2];if((white-inner)/Math.max(white,1)>0.4)ok++;}
- return ok>=11?101:-1;
+ return ok>=F.marks.length-2?1:-1;
 }
 function warpGray(g,w,h,H,K,F){const W=Math.round(F.W*K),HH=Math.round(F.H*K),out=new Uint8Array(W*HH),k=1/K,w1=w-1,h1=h-1;
  for(let v=0;v<HH;v++){const y=(v+0.5)*k;let x=0.5*k;let nx=H[0]*x+H[1]*y+H[2],ny=H[3]*x+H[4]*y+H[5],dd=H[6]*x+H[7]*y+H[8];const sx=H[0]*k,sy=H[3]*k,sd=H[6]*k;let o=v*W;
@@ -1170,7 +1194,7 @@ function ringDark(R,x,y,s=1){let t=0;const K=R.K,W=R.W,Hh=R.H,g=R.g;for(const p 
 function readFills(R,L){
  const offs=[],fills=new Map(),ringC=new Map(),quality=[],paperL=new Map(),hotF=new Map();
  // Phiếu in từ nơi khác (QM): cỡ ô tròn có thể khác chút ít, tự dò bán kính viền ô trên chính ảnh
- let rs=L.rb?L.rb/RB:1;if(L.F.marks){let bestS=-1;for(const s of [0.8,0.86,0.92,0.98,1.04,1.1,1.16,1.22]){let tot=0;
+ let rs=L.rb?L.rb/RB:1;if(L.F.marks){const b0=rs;let bestS=-1;for(const s0 of [0.8,0.86,0.92,0.98,1.04,1.1,1.16,1.22]){const s=s0*b0;let tot=0;
    for(const bs of L.blocks){let m=0;for(let dx=-1.5;dx<=1.501;dx+=0.5)for(let dy=-1.5;dy<=1.501;dy+=0.5){let t=0;for(const b of bs)t+=ringDark(R,b.x+dx,b.y+dy,s);if(t>m)m=t;}tot+=m;}
    if(tot>bestS){bestS=tot;rs=s;}}}
  const RBs=RB*rs;
@@ -1243,6 +1267,8 @@ function pick(arr,fills,T,f0){return decide(arr.map(b=>b?fills.get(b):0),T,f0).s
 function readAnswers(L,fills,T,f0){
  const col=arr=>arr.map(c=>{const p=pick(c,fills,T,f0);return p.length===1?String(p[0]):p.length?'?':'_';}).join('');
  const a={made:col(L.made),sbd:col(L.sbd),p1:[],p2:[],p3:[]};
+ // SBD nhiều cột hơn số chữ số học sinh tô (vd. phiếu Bộ 8 cột): bỏ các cột trống ở hai đầu
+ {const t=a.sbd.replace(/^_+|_+$/g,'');if(t&&t!==a.sbd&&/^\d+$/.test(t))a.sbd=t;}
  L.p1.forEach(q=>{a.p1.push(pick(q,fills,T,f0).map(i=>LETTERS[i]).join(''));});
  L.p2.forEach(q=>{a.p2.push(q.map(r=>pick(r,fills,T,f0).map(i=>'DS'[i]).join('')));});
  L.p3.forEach(q=>{let s='';for(let j=0;j<4;j++){const opts=[],chs=[];if(j===0){opts.push(q.minus);chs.push('-');}if(q.comma[j]){opts.push(q.comma[j]);chs.push(',');}q.digits[j].forEach((b,d)=>{opts.push(b);chs.push(String(d));});
@@ -1275,13 +1301,14 @@ function analyzeCanvas(cv,ex,hint,fuse){const wantTpl=ex?ex.tpl:null;
  if(!m0&&(hint||!MQ().length))return{error:'Không thấy đủ 4 ô vuông đen ở 4 góc phiếu. Chụp thẳng từ trên xuống, để lọt cả 4 góc và đặt phiếu trên nền phẳng.'};
  let H=null,lk=null,other=null;
  let F=null;
- outer:for(const m of quads())for(const FF of [FMT.a4,FMT.g,FMT.a5,FMT.h2,FMT.t3,FMT.qm])for(let r=0;r<4;r++){const dst=[0,1,2,3].map(i=>m[(i+r)%4]);if(!aspectOk(dst,FF))continue;const Hm=homography(FF.MK,dst);if(!Hm)continue;const c=FF.marks?(readQM(g,w,h,Hm,FF)>0?'qm':null):readCode(g,w,h,Hm,FF);if(c){if(wantTpl&&LAYS[c].tpl!==wantTpl){if(!other)other=c;continue;}H=Hm;lk=c;F=FF;break outer;}}
+ outer:for(const m of quads())for(const FF of [FMT.a4,FMT.g,FMT.a5,FMT.h2,FMT.t3,FMT.qm,FMT.bgd])for(let r=0;r<4;r++){const dst=[0,1,2,3].map(i=>m[(i+r)%4]);if(!aspectOk(dst,FF))continue;const Hm=homography(FF.MK,dst);if(!Hm)continue;const c=FF.marks?(readQM(g,w,h,Hm,FF)>0?FF.id:null):readCode(g,w,h,Hm,FF);if(c){if(wantTpl&&LAYS[c].tpl!==wantTpl){if(!other)other=c;continue;}H=Hm;lk=c;F=FF;break outer;}}
  if(!H&&other){const nm=T=>T.external?T.short:`mẫu ${T.code} (${T.short})`;return{error:`Đây là ${nm(TPLS[LAYS[other].tpl])}, nhưng bài kiểm tra này dùng ${nm(TPLS[wantTpl])}. Vào Sửa bài kiểm tra để đổi mẫu phiếu nếu cần.`};}
  if(!H)return{error:'Không đọc được ô mã mẫu phiếu ở cạnh dưới phiếu. Kiểm tra cạnh dưới có bị ngón tay che, bị lóa đèn không; phiếu nửa trang phải cắt rời trước khi quét.'};
  const tplId=LAYS[lk].tpl;
  if(wantTpl&&tplId!==wantTpl){const nm=T=>T.external?T.short:`mẫu ${T.code} (${T.short})`;return{error:`Đây là ${nm(TPLS[tplId])}, nhưng bài kiểm tra này dùng ${nm(TPLS[wantTpl])}. Vào Sửa bài kiểm tra để đổi mẫu phiếu nếu cần.`};}
  // Đọc ô tô trên kênh màu đỏ: mực xanh/đen và bút chì đậm rõ, nét bút đỏ chấm bài của giáo viên gần như biến mất
- const gr=new Uint8Array(w*h);for(let i=0,j=0;i<gr.length;i++,j+=4)gr[i]=id.data[j];
+ // (phiếu của Bộ in ô tròn màu hồng đỏ, gần như biến mất trên kênh đỏ → đọc trên kênh xanh lá)
+ const gr=new Uint8Array(w*h);{const ch=F.id==='bgd'?1:0;for(let i=0,j=ch;i<gr.length;i++,j+=4)gr[i]=id.data[j];}
  // độ phân giải thật của phiếu trong ảnh (điểm ảnh / mm), đo theo khoảng cách 4 ô vuông định vị
  const pxmm=(()=>{const P=p=>{const z=H[6]*p[0]+H[7]*p[1]+H[8];return[(H[0]*p[0]+H[1]*p[1]+H[2])/z,(H[3]*p[0]+H[4]*p[1]+H[5])/z];};const D=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);const M=F.MK.map(P);return Math.min(D(M[0],M[1])/D(F.MK[0],F.MK[1]),D(M[3],M[2])/D(F.MK[3],F.MK[2]),D(M[0],M[3])/D(F.MK[0],F.MK[3]),D(M[1],M[2])/D(F.MK[1],F.MK[2]));})();
  
@@ -1332,20 +1359,21 @@ function analyzeCanvas(cv,ex,hint,fuse){const wantTpl=ex?ex.tpl:null;
   const nG=[...gl.values()].reduce((a,b)=>a+b,0);
   if(nG>=3){const names=[...gl.keys()];return{error:`Phiếu bị chói đèn ở ${names.length>5?names.slice(0,5).join(', ')+'…':names.join(', ')}. Hãy tắt/che đèn huỳnh quang để đảm bảo kết quả chấm chính xác (hoặc nghiêng nhẹ phiếu, điện thoại cho hết vệt sáng) rồi quét lại.`,quality:true,glare:true,badList:names};}}
  // Trừ nền: ô trống có chữ in mờ bên trong (A, B, 0–9…) nên mỗi loại chữ có độ đậm nền riêng; lấy mức thấp (15%) của cùng loại trên chính phiếu (Phần II có thể một nửa số ô Đ/S đã tô)
- const grp=new Map();for(const bs of L.blocks)for(const b of bs){const k=b.kind+'|'+(b.lab||'');if(!grp.has(k))grp.set(k,[]);grp.get(k).push(fills.get(b));}
+ const bkey=b=>(b.grp||b.kind)+'|'+(b.lab||'');
+ const grp=new Map();for(const bs of L.blocks)for(const b of bs){const k=bkey(b);if(!grp.has(k))grp.set(k,[]);grp.get(k).push(fills.get(b));}
  const allF=[...fills.values()].sort((a,b)=>a-b),gBase=allF[Math.floor(allF.length*0.15)]||0,base=new Map();
  // học sinh có thể tô toàn bộ một cột (mọi câu chọn A): nền của một loại chữ không được vượt quá nền chung của phiếu quá 0,06
- for(const [k,v] of grp){v.sort((a,b)=>a-b);base.set(k,Math.min(v.length>=6?v[Math.floor(v.length*0.15)]:gBase,gBase+0.06,0.2));}
+ for(const [k,v] of grp){v.sort((a,b)=>a-b);base.set(k,k.startsWith('num|')?v[(v.length-1)>>1]:Math.min(v.length>=6?v[Math.floor(v.length*0.15)]:gBase,gBase+0.06,0.2));}
  // ...và không cao hơn nền (trung vị) của các chữ khác cùng phần quá 0,03 (chữ in mờ chỉ chênh nhau rất ít)
- {const byKind=new Map();for(const [k,v] of base){const kd=k.split('|')[0];if(!byKind.has(kd))byKind.set(kd,[]);byKind.get(kd).push([k,v]);}
+ {const byKind=new Map();for(const [k,v] of base){const kd=k.split('|')[0];if(kd==='num')continue;if(!byKind.has(kd))byKind.set(kd,[]);byKind.get(kd).push([k,v]);}
   for(const arr of byKind.values())if(arr.length>1)for(const [k,v] of arr){const ot=arr.filter(([k2])=>k2!==k).map(([,v2])=>v2).sort((a,b)=>a-b),o=ot[(ot.length-1)>>1];base.set(k,Math.min(v,o+0.03));}}
- const fx=new Map();for(const bs of L.blocks)for(const b of bs)fx.set(b,Math.max(0,fills.get(b)-base.get(b.kind+'|'+(b.lab||''))));
+ const fx=new Map();for(const bs of L.blocks)for(const b of bs)fx.set(b,Math.max(0,fills.get(b)-base.get(bkey(b))));
  // Ngưỡng tự thích ứng cho từng phiếu: nằm giữa mức đậm của ô trống và ô đã tô trên chính phiếu này
  const uf=[];for(const bi of usedB)for(const b of L.blocks[bi])if(usedBubble(ex,b))uf.push(fx.get(b));uf.sort((a,b)=>a-b);
  const e0=uf[Math.floor(uf.length*0.4)]||0,hiF=uf.filter(v=>v>e0+0.18),f0=hiF.length?hiF[Math.floor(hiF.length*0.5)]:null;
  let T=settingT(),M=0.09;
  if(f0!=null&&f0-e0>0.2){T=Math.min(0.45,Math.max(0.17,e0+0.42*(f0-e0)+(settingT()-0.35)));M=Math.max(0.05,Math.min(0.08,(f0-e0)*0.12));}
- const F0={f0:f0!=null&&f0-e0>0.2?f0:null,legacy:/^[01]:/.test(lk)};const ans=readAnswers(L,fx,T,F0);
+ const F0={f0:f0!=null&&f0-e0>0.2?f0:null,legacy:/^[01]:/.test(lk)||L.t.fmt==='bgd'};const ans=readAnswers(L,fx,T,F0);
  const len=ex?(ex.madeLen||3):3;ans.madeRaw=ans.made;ans.made=deriveMade(ans.madeRaw,len,ex&&ex.keys);
  // 2) Ô không chắc chắn: độ đậm nằm trong vùng lưng chừng quanh ngưỡng → không được tự cho điểm
  const unsure=[];
@@ -3368,7 +3396,7 @@ V.result=async(p)=>{
  <div class="note">Trên ảnh, mỗi câu khoanh một vòng tại đáp án đúng. Xanh lá: tô đúng · Đỏ: tô sai · Vàng: tô mờ nghi ngờ hoặc tô nhiều ô (chưa cộng điểm). Bỏ trống khoanh đỏ. Mã đề và SBD máy đọc được khoanh xanh lá.</div>
  <div class="lbl">Sửa thông tin máy đọc</div>
  <div class="grid2"><label class="f">Họ và tên${!r.name&&!r.nameManual&&r.nameAI?' (AI đọc)':''}<input class="in" id="rName" value="${esc(dn(r))}" placeholder="${r.name?'':'Nhập tay nếu chưa có'}"></label><label class="f">Lớp<input class="in" id="rLop" value="${esc(dl(r))}" maxlength="20"></label></div>
- <div class="grid2"><label class="f">Số báo danh<input class="in num" id="rSbd" value="${esc(/^\d+$/.test(r.ans.sbd)?r.ans.sbd:'')}" placeholder="Bỏ trống nếu không dùng SBD" inputmode="numeric" maxlength="6"></label><label class="f">Mã đề<input class="in num" id="rMade" value="${esc(r.ans.made)}" inputmode="numeric" maxlength="${e.madeLen||3}"></label></div>
+ <div class="grid2"><label class="f">Số báo danh<input class="in num" id="rSbd" value="${esc(/^\d+$/.test(r.ans.sbd)?r.ans.sbd:'')}" placeholder="Bỏ trống nếu không dùng SBD" inputmode="numeric" maxlength="8"></label><label class="f">Mã đề<input class="in num" id="rMade" value="${esc(r.ans.made)}" inputmode="numeric" maxlength="${e.madeLen||3}"></label></div>
  <button class="btn pri" id="rSave">Lưu và chấm lại</button>
  <button class="btn danger" id="rDel">Xóa bài này</button>`,
  async after(){
@@ -3381,7 +3409,7 @@ V.result=async(p)=>{
   $('#rZoom').onclick=()=>{if(c)openZoom(c,(dn(r)||rTitle(r))+' · '+(r.score?fmt(r.score.total)+' điểm':'chưa chấm'),zoomNav());};
   if(p.zoom&&c)openZoom(c,(dn(r)||rTitle(r))+' · '+(r.score?fmt(r.score.total)+' điểm':'chưa chấm'),zoomNav());
   $('#rShare').onclick=async()=>{const c2=await renderGraded(e,r);if(c2)saveFile(safeName((r.ans.sbd)+'_'+(dn(r)||'hoc-sinh'))+'.jpg',await canvasBlob(c2,'image/jpeg',0.88));};
-  $('#rSave').onclick=async()=>{let sb=$('#rSbd').value.trim().replace(/_/g,''),md=$('#rMade').value.trim();const ml=e.madeLen||3;if(!sb)sb='______';else if(!/^\d{1,6}$/.test(sb)){toast('SBD chỉ gồm chữ số');return;}else sb=sb.padStart(6,'0');if(!new RegExp('^\\d{'+ml+'}$').test(md)){toast('Mã đề gồm '+ml+' chữ số');return;}
+  $('#rSave').onclick=async()=>{let sb=$('#rSbd').value.trim().replace(/_/g,''),md=$('#rMade').value.trim();const ml=e.madeLen||3;if(!sb)sb='______';else if(!/^\d{1,8}$/.test(sb)){toast('SBD chỉ gồm chữ số (tối đa 8)');return;}else if(sb.length<6)sb=sb.padStart(6,'0');if(!new RegExp('^\\d{'+ml+'}$').test(md)){toast('Mã đề gồm '+ml+' chữ số');return;}
    if(md!==r.ans.made)r.ans.madeEdited=true;{const nm=$('#rName').value.trim(),lp=$('#rLop').value.trim();r.nameManual=nm&&nm!==(r.name||r.nameAI)?nm:'';r.lopManual=lp&&lp!==(r.cls||r.lopAI)?lp:'';}r.ans.sbd=sb;r.ans.made=md;r.score=grade(e,r.ans);r.name=nameFor(e,sb);r.cls=(stuOf(e,sb)||{}).cls||'';await DB.put('results',r);const all=await DB.byExam(e.id);for(const o of all){o.issues=issuesOf(e,o,all);await DB.put('results',o);}render();toast('Đã chấm lại');};
   $('#rDel').onclick=()=>confirmBox('Xóa bài này?','Ảnh và điểm của bài làm sẽ bị xóa khỏi máy.','Xóa',async()=>{await DB.del('images',r.imgId);await DB.del('results',r.id);const all=await DB.byExam(e.id);for(const o of all){o.issues=issuesOf(e,o,all);await DB.put('results',o);}back();toast('Đã xóa');});
  }};
