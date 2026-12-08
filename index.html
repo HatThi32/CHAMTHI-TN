@@ -1220,12 +1220,13 @@ function readFills(R,L){
  L.blocks.forEach((bs,bi)=>{
   const best=offs[bi];
   let mnx=1e9,mny=1e9,mxx=-1e9,mxy=-1e9;for(const b of bs){mnx=Math.min(mnx,b.x);mny=Math.min(mny,b.y);mxx=Math.max(mxx,b.x);mxy=Math.max(mxy,b.y);}
-  const hist=new Uint32Array(256);let n=0;const K=R.K;
-  for(let v=Math.max(0,Math.round((mny-4)*K));v<Math.min(R.H,Math.round((mxy+4)*K));v+=2)for(let u=Math.max(0,Math.round((mnx-4)*K));u<Math.min(R.W,Math.round((mxx+4)*K));u+=2){hist[R.g[v*R.W+u]]++;n++;}
-  let acc=0,white=255;for(let i=255;i>=0;i--){acc+=hist[i];if(acc>=n*0.1){white=i;break;}}
-  white=Math.max(white,40);
-  let sat=0;for(let i=248;i<256;i++)sat+=hist[i];
-  quality[bi]={white,sat:sat/Math.max(n,1)};
+  // R.gf (nếu có): ảnh dùng để đo độ đậm, khác ảnh dùng để dò viền ô (phiếu Bộ: dò viền hồng trên kênh xanh lá, đo vết tô trên kênh đỏ để chữ số in hồng trong ô biến mất)
+  const G=R.gf||R.g,K=R.K;
+  const whiteOf=img=>{const hist=new Uint32Array(256);let n=0;
+   for(let v=Math.max(0,Math.round((mny-4)*K));v<Math.min(R.H,Math.round((mxy+4)*K));v+=2)for(let u=Math.max(0,Math.round((mnx-4)*K));u<Math.min(R.W,Math.round((mxx+4)*K));u+=2){hist[img[v*R.W+u]]++;n++;}
+   let acc=0,wt=255;for(let i=255;i>=0;i--){acc+=hist[i];if(acc>=n*0.1){wt=i;break;}}let sat=0;for(let i=248;i<256;i++)sat+=hist[i];return[Math.max(wt,40),sat/Math.max(n,1)];};
+  const [white,satF]=whiteOf(G),whiteR=G===R.g?white:whiteOf(R.g)[0];
+  quality[bi]={white,sat:satF};
   const rin=RBs*0.6*K;
   for(const b of bs){
    // giấy cong/vênh: tinh chỉnh vị trí riêng từng ô trong phạm vi ±0,75 mm quanh độ lệch của cả khối
@@ -1235,13 +1236,13 @@ function readFills(R,L){
    // nền giấy ngay quanh ô (bóng tay/điện thoại đổ lên một góc phiếu làm giấy tối hơn chỗ khác)
    // lấy mẫu theo 4 hướng chéo: tránh chạm viền/chữ của các ô bên cạnh (ô xếp sát nhau)
    const lw=[];for(let k=0;k<4;k++){const a=k*Math.PI/2+Math.PI/4,px=cx+Math.cos(a)*(RBs+1.15)*K,py=cy+Math.sin(a)*(RBs+1.15)*K;let s2=0,c2=0;
-    for(let v=Math.round(py-1);v<=Math.round(py+1);v++)for(let u=Math.round(px-1);u<=Math.round(px+1);u++)if(u>=0&&v>=0&&u<R.W&&v<R.H){s2+=R.g[v*R.W+u];c2++;}lw.push(c2?s2/c2:white);}
+    for(let v=Math.round(py-1);v<=Math.round(py+1);v++)for(let u=Math.round(px-1);u<=Math.round(px+1);u++)if(u>=0&&v>=0&&u<R.W&&v<R.H){s2+=G[v*R.W+u];c2++;}lw.push(c2?s2/c2:white);}
    lw.sort((a,b)=>a-b);paperL.set(b,(lw[2]+lw[3])/2);const we=Math.max(40,Math.min(white,(lw[2]+lw[3])/2));
-   ringC.set(b,(white-(255-bvv/36))/white);
+   ringC.set(b,(whiteR-(255-bvv/36))/whiteR);
    // Chì tô bóng phản chiếu đèn: điểm ảnh SÁNG HƠN cả giấy xung quanh chỉ có thể là ánh đèn hắt lại (chì/mực không thể sáng hơn giấy)
    // → bỏ các điểm đó, đo độ đậm bằng phần còn lại của ô. Ô bị chói gần hết (hot ≥ 50%) coi là chưa đọc được.
    const pb=Math.max(we,white),hotT0=pb+Math.max(10,pb*0.05),hotT=hotT0>252?999:hotT0;let hot=0;
-   const innerAt=(cx,cy)=>{let t=0,m=0,t2=0,m2=0;for(let v=Math.floor(cy-rin);v<=Math.ceil(cy+rin);v++)for(let u=Math.floor(cx-rin);u<=Math.ceil(cx+rin);u++){if((u-cx)**2+(v-cy)**2>rin*rin||u<0||v<0||u>=R.W||v>=R.H)continue;const g=R.g[v*R.W+u];t+=g;m++;if(g<=hotT){t2+=g;m2++;}}
+   const innerAt=(cx,cy)=>{let t=0,m=0,t2=0,m2=0;for(let v=Math.floor(cy-rin);v<=Math.ceil(cy+rin);v++)for(let u=Math.floor(cx-rin);u<=Math.ceil(cx+rin);u++){if((u-cx)**2+(v-cy)**2>rin*rin||u<0||v<0||u>=R.W||v>=R.H)continue;const g=G[v*R.W+u];t+=g;m++;if(g<=hotT){t2+=g;m2++;}}
     if(!m)return 255;const hf=(m-m2)/m;if(hf>hot)hot=hf;return m2>=m*0.3?t2/m2:t/m;};
    // ô tô lệch/không kín (gạch chéo, chấm nhỏ) có thể kéo vị trí tinh chỉnh lệch khỏi tâm: đo cả ở vị trí theo khối, lấy chỗ đậm hơn
    const inner=Math.min(innerAt(cx,cy),bx!==best[0]||by!==best[1]?innerAt((b.x+best[0])*K,(b.y+best[1])*K):255);fills.set(b,Math.max(0,Math.min(1,(we-inner)/we)));hotF.set(b,hot);}
@@ -1255,7 +1256,7 @@ function decide(f,T,o){const f0=o&&o.f0;const idx=f.map((v,i)=>[v||0,i]).sort((a
  // dưới 0,05 là giấy trắng; từ 0,05 đến 22% độ đậm ô tô thật của chính phiếu này (f0) là vết lưng chừng
  // (tẩy chưa sạch, chạm bút, ô tô bị chói đèn) → không tự quyết, khoanh vàng cho giáo viên xem, chưa cộng điểm
  // phiếu mẫu cũ (chữ số in mờ trong ô): nền chữ in còn sót tới ~0,07 nên vết dưới 12% f0 coi là trống
- const lo=o&&o.legacy&&f0?Math.max(0.05,0.12*f0):0.05,hi=Math.max(0.07,f0?0.22*f0:0);
+ const lo=o&&o.numLo&&f0?Math.max(0.05,0.2*f0):o&&o.legacy&&f0?Math.max(0.05,0.12*f0):0.05,hi=Math.max(0.07,f0?0.22*f0:0);
  if(s0<lo)return{sel:[],uns:false};
  if(s0<hi)return{sel:[idx[0][1]],uns:true};
  // một ô nổi hẳn lên so với các ô còn lại trong câu (kể cả tô rất nhạt) → chọn ô đó; vết quá mờ thì chọn nhưng đánh dấu xem lại
@@ -1264,8 +1265,10 @@ function decide(f,T,o){const f0=o&&o.f0;const idx=f.map((v,i)=>[v||0,i]).sort((a
  if(s1>=0.62*s0&&s1>=LF){const sel=idx.filter(([v])=>v>=0.62*s0&&v>=LF).map(([,i])=>i).sort((a,b)=>a-b);return{sel,uns:s1<Math.min(T,0.6*s0+0.05)*0.8};}
  return{sel:[idx[0][1]],uns:true};}
 function pick(arr,fills,T,f0){return decide(arr.map(b=>b?fills.get(b):0),T,f0).sel;}
+// phiếu Bộ: chữ số in sẵn trong ô SBD/mã đề khá đậm → cột để trống phải nhạt hẳn so với ô tô thật mới coi là có tô
+const numOpt=(L,o)=>o&&L.t.fmt==='bgd'?{...o,numLo:true}:o;
 function readAnswers(L,fills,T,f0){
- const col=arr=>arr.map(c=>{const p=pick(c,fills,T,f0);return p.length===1?String(p[0]):p.length?'?':'_';}).join('');
+ const col=arr=>arr.map(c=>{const p=pick(c,fills,T,numOpt(L,f0));return p.length===1?String(p[0]):p.length?'?':'_';}).join('');
  const a={made:col(L.made),sbd:col(L.sbd),p1:[],p2:[],p3:[]};
  // SBD nhiều cột hơn số chữ số học sinh tô (vd. phiếu Bộ 8 cột): bỏ các cột trống ở hai đầu
  {const t=a.sbd.replace(/^_+|_+$/g,'');if(t&&t!==a.sbd&&/^\d+$/.test(t))a.sbd=t;}
@@ -1314,7 +1317,7 @@ function analyzeCanvas(cv,ex,hint,fuse){const wantTpl=ex?ex.tpl:null;
  
  // phiếu quá nhỏ trong ảnh (để xa, hoặc camera chỉ cho hình độ phân giải thấp): ô tròn chỉ còn vài điểm ảnh, dễ đọc lệch hàng → KHÔNG chấm
  if(pxmm<2.0)return{error:'Phiếu ở quá xa nên ảnh không đủ nét. Đưa điện thoại lại gần để phiếu chiếm gần hết khung hình (4 ô vuông nằm trong 4 khung xanh).',quality:true,far:true};
- const R=warpGray(gr,w,h,H,5,F);let L=lay(lk),lv=0;
+ const R=warpGray(gr,w,h,H,5,F);if(F.id==='bgd'){const rd=new Uint8Array(w*h);for(let i=0,j=0;i<rd.length;i++,j+=4)rd[i]=id.data[j];R.gf=warpGray(rd,w,h,H,5,F).g;}let L=lay(lk),lv=0;
  let {offs,fills,ringC,quality,rs,paperL,hotF}=readFills(R,L);
  // Mẫu 1/2: thử cả bố cục cũ, lấy bố cục có viền ô tròn Phần I khớp rõ hơn
  if(LAYS[lk].alt){const L0=lay(LAYS[lk].alt),r0=readFills(R,L0);const md=(LL,rc)=>{const v=LL.p1.flat().map(b=>rc.get(b)).sort((a,b)=>a-b);return v[v.length>>1]||0;};
@@ -1363,7 +1366,7 @@ function analyzeCanvas(cv,ex,hint,fuse){const wantTpl=ex?ex.tpl:null;
  const grp=new Map();for(const bs of L.blocks)for(const b of bs){const k=bkey(b);if(!grp.has(k))grp.set(k,[]);grp.get(k).push(fills.get(b));}
  const allF=[...fills.values()].sort((a,b)=>a-b),gBase=allF[Math.floor(allF.length*0.15)]||0,base=new Map();
  // học sinh có thể tô toàn bộ một cột (mọi câu chọn A): nền của một loại chữ không được vượt quá nền chung của phiếu quá 0,06
- for(const [k,v] of grp){v.sort((a,b)=>a-b);base.set(k,k.startsWith('num|')?v[(v.length-1)>>1]:Math.min(v.length>=6?v[Math.floor(v.length*0.15)]:gBase,gBase+0.06,0.2));}
+ for(const [k,v] of grp){v.sort((a,b)=>a-b);base.set(k,k.startsWith('num|')?Math.min(v[(v.length-1)>>1],gBase+0.06):Math.min(v.length>=6?v[Math.floor(v.length*0.15)]:gBase,gBase+0.06,0.2));}
  // ...và không cao hơn nền (trung vị) của các chữ khác cùng phần quá 0,03 (chữ in mờ chỉ chênh nhau rất ít)
  {const byKind=new Map();for(const [k,v] of base){const kd=k.split('|')[0];if(kd==='num')continue;if(!byKind.has(kd))byKind.set(kd,[]);byKind.get(kd).push([k,v]);}
   for(const arr of byKind.values())if(arr.length>1)for(const [k,v] of arr){const ot=arr.filter(([k2])=>k2!==k).map(([,v2])=>v2).sort((a,b)=>a-b),o=ot[(ot.length-1)>>1];base.set(k,Math.min(v,o+0.03));}}
@@ -1377,7 +1380,7 @@ function analyzeCanvas(cv,ex,hint,fuse){const wantTpl=ex?ex.tpl:null;
  const len=ex?(ex.madeLen||3):3;ans.madeRaw=ans.made;ans.made=deriveMade(ans.madeRaw,len,ex&&ex.keys);
  // 2) Ô không chắc chắn: độ đậm nằm trong vùng lưng chừng quanh ngưỡng → không được tự cho điểm
  const unsure=[];
- const chk=(arr,nm)=>{if(decide(arr.filter(Boolean).map(b=>fx.get(b)),T,F0).uns)unsure.push(nm);};
+ const chk=(arr,nm)=>{const k=arr[0]&&arr[0].kind;if(decide(arr.filter(Boolean).map(b=>fx.get(b)),T,k==='made'||k==='sbd'?numOpt(L,F0):F0).uns)unsure.push(nm);};
  L.made.forEach(c=>chk(c,'Mã đề'));if(!ex||!ex.noSbd)L.sbd.forEach(c=>chk(c,'Số báo danh'));
  L.p1.forEach((q,i)=>{if(!ex||i<ex.n1)chk(q,'Phần I câu '+(i+1));});
  L.p2.forEach((q,i)=>{if(!ex||i<ex.n2)q.forEach((r,j)=>chk(r,`Phần II câu ${i+1}${'abcd'[j]}`));});
