@@ -792,7 +792,7 @@ const RB=2.1; // bán kính ô tô (mm)
 const FMT={
  // Phiếu trả lời trắc nghiệm thi tốt nghiệp THPT từ 2025 của Bộ GD&ĐT (Công văn 1239/BGDĐT-QLCL): đo từ mẫu phiếu công bố.
  // Ô tròn in màu hồng đỏ → đọc trên kênh xanh lá. Nhận diện bằng 11 vạch đen cạnh phải + 6 ô vuông giữa hai cạnh.
- bgd:{id:'bgd',W:209.73,H:296.29,MK:[[7.0, 7.0], [202.73, 7.0], [202.73, 289.29], [7.0, 289.29]],mks:3.73,CODE:[],cds:3,ring:3,rb:1.48,markHS:0.45,crop:[55.666, 51.432, 84.0, 8.0],
+ bgd:{id:'bgd',W:209.73,H:296.29,MK:[[7.0, 7.0], [202.73, 7.0], [202.73, 289.29], [7.0, 289.29]],mks:3.73,CODE:[],cds:3,ring:3,rb:1.48,markHS:0.45,crop:[80.0, 58.6, 58.0, 9.0],
   marks:[[202.597, 23.813], [202.598, 33.386], [202.598, 39.252], [202.598, 44.866], [202.598, 50.732], [202.598, 56.599], [202.598, 62.465], [202.598, 68.332], [202.598, 74.185], [202.598, 79.798], [202.598, 85.678], [7.367, 97.828], [202.721, 97.942], [7.377, 162.598], [202.732, 162.731], [6.998, 204.065], [202.733, 204.198]],
   grid:{"sbd": [[145.961, 35.461], [4.03, 0.003], [0.0, 5.844]], "made": [[182.263, 35.486], [4.01, 0.003], [0.0, 5.844]], "p1": [[[22.924, 110.42], [8.315, 0.005], [0.0, 4.996]], [[69.892, 110.454], [8.315, 0.006], [0.0, 4.997]], [[116.855, 110.486], [8.314, 0.006], [0.0, 4.997]], [[163.814, 110.518], [8.315, 0.006], [0.0, 4.997]]], "p2": [[[22.924, 180.713], [8.314, 0.006], [0.0, 4.989]], [[39.553, 180.724], [8.315, 0.006], [0.0, 4.99]], [[69.892, 180.745], [8.315, 0.006], [0.0, 4.989]], [[86.521, 180.756], [8.315, 0.006], [0.0, 4.99]], [[116.855, 180.777], [8.314, 0.006], [0.0, 4.989]], [[133.484, 180.788], [8.315, 0.006], [0.0, 4.99]], [[163.815, 180.809], [8.315, 0.006], [0.0, 4.989]], [[180.444, 180.82], [8.315, 0.006], [0.0, 4.99]]], "p3": [[[21.833, 229.582], [4.994, 0.004], [0.0, 5.571]], [[51.809, 229.603], [4.995, 0.003], [0.0, 5.57]], [[81.798, 229.623], [4.995, 0.003], [0.0, 5.571]], [[111.756, 229.643], [4.995, 0.004], [0.0, 5.571]], [[141.743, 229.664], [4.995, 0.003], [0.0, 5.571]], [[171.711, 229.684], [4.995, 0.004], [0.0, 5.571]]]}},
  a4:{id:'a4',W:210,H:297,MK:[[13,13],[197,13],[197,284],[13,284]],mks:7,CODE:[[81,284],[93,284],[105,284],[117,284]],cds:4,ring:4.5,crop:[12,24,186,15]},
@@ -1708,7 +1708,7 @@ V.exam=async(p)=>{window.__autoLive=true;
  const e=exById(p.id);if(!e)return{title:'Không tìm thấy',html:'<div class="empty">Bài kiểm tra đã bị xóa.</div>'};
  const rs=await DB.byExam(e.id),nk=Object.keys(e.keys).length,cl=exClsIds(e).map(clsById),P={id:e.id};
  return{title:e.name,act:`<button class="act" data-go="examForm" data-p='${esc(JSON.stringify(P))}'>Sửa</button>`,html:`
- <div class="card"><div class="meta num"><span>Phiếu mẫu ${TPLS[e.tpl].code} · ${esc(TPLS[e.tpl].short)}</span><span>Số câu: ${e.n1}; ${e.n2}; ${e.n3}</span><span>Điểm tối đa ${e.scale10?`10 (quy đổi từ ${fmt(examMax(e))})`:fmt(examMax(e))}</span></div><div class="meta num">${e.n1?`<span>P1: ${fmt(e.p1pt)}/câu</span>`:''}${e.n2?`<span>P2: ${p2of(e).map(fmt).join(' · ')}</span>`:''}${e.n3?`<span>P3: ${fmt(e.p3pt)}/câu</span>`:''}${e.noSbd?'<span>Không quét SBD</span>':''}</div></div>
+ <div class="card"><div class="meta num"><span>${TPLS[e.tpl].external?'':'Phiếu mẫu '+TPLS[e.tpl].code+' · '}${esc(TPLS[e.tpl].short)}</span><span>Số câu: ${e.n1}; ${e.n2}; ${e.n3}</span><span>Điểm tối đa ${e.scale10?`10 (quy đổi từ ${fmt(examMax(e))})`:fmt(examMax(e))}</span></div><div class="meta num">${e.n1?`<span>P1: ${fmt(e.p1pt)}/câu</span>`:''}${e.n2?`<span>P2: ${p2of(e).map(fmt).join(' · ')}</span>`:''}${e.n3?`<span>P3: ${fmt(e.p3pt)}/câu</span>`:''}${e.noSbd?'<span>Không quét SBD</span>':''}</div></div>
  ${!nk?'<div class="warnbox">Bước tiếp theo: nhập đáp án cho từng mã đề, sau đó bấm Chấm bài để quét.</div>':''}
  <div class="ea big"><button class="btn pri" data-go="scan" data-p='${esc(JSON.stringify({id:e.id,auto:1}))}'>${ICON.cam} Chấm bài</button><button class="btn" data-go="results" data-p='${esc(JSON.stringify(P))}'>${ICON.img} Kết quả (${rs.length})</button></div>
  <div class="menu">
@@ -2455,11 +2455,11 @@ function xdAnalyzeQ(doc,q,X){
   if(mode==='stem')q.stem.push(n);else if(q.kind===1&&q.opts.length<4){if(!emptyP(n))q.opts[q.opts.length-1].paras.push(n);}else q.tail.push(n);
  }
  if(q.kind===1){if(q.opts.length!==4)X.warn.push(`Phần trắc nghiệm, câu ${q.num}: chỉ thấy ${q.opts.length} phương án nên giữ nguyên thứ tự phương án.`);
-  const mk=q.opts.filter(o=>o.marked);if(mk.length===1){q.key=mk[0].L;q.src='gạch chân';}
+  const mk=q.opts.filter(o=>o.marked);if(mk.length===1){q.key=mk[0].L;q.src='đánh dấu trong đề (gạch chân, tô màu chữ hoặc tô nền)';}
   if(q.ans&&/^[A-D]$/i.test(q.ans.trim())){q.key=q.ans.trim().toUpperCase();q.src='dòng đáp án';}
   q.fixOpts=q.opts.length!==4||q.opts.some(o=>XD_REF.test(pText(tmpP(doc,o.nodes[0]))));}
  if(q.kind===2){if(q.stms.length!==4)X.warn.push(`Phần đúng/sai, câu ${q.num}: chỉ thấy ${q.stms.length} ý.`);
-  if(q.stms.some(s=>s.marked))q.key=q.stms.map(s=>s.marked?'Đ':'S').join(''),q.src='gạch chân';
+  if(q.stms.some(s=>s.marked))q.key=q.stms.map(s=>s.marked?'Đ':'S').join(''),q.src='đánh dấu trong đề (gạch chân, tô màu chữ hoặc tô nền)';
   if(q.ans){const v=dsNorm(q.ans);if(v){q.key=v;q.src='dòng đáp án';}}}
  if(q.kind===3&&q.ans){q.key=q.ans.replace(/\.$/,'').trim();q.src='dòng đáp án';}
 }
@@ -3432,7 +3432,7 @@ function groupRows(e,rs){
 function scoreRow(i,x){const s=x.r&&x.r.score;return[i+1,x.sbd,x.name,x.lop,x.r?x.r.ans.made:'',s?s.s1:'',s?s.s2:'',s?s.s3:'',s?s.total:'',x.r?x.r.issues.join('; '):'Chưa có bài'];}
 function buildXlsx(e,rs){
  const wb=XLSX.utils.book_new(),groups=groupRows(e,rs),cols=[{wch:5},{wch:9},{wch:26},{wch:9},{wch:7},{wch:11},{wch:11},{wch:12},{wch:10},{wch:34}];
- const sheet=(title,list)=>{const rows=[[title],[`Bài: ${e.name} · Phiếu mẫu ${TPLS[e.tpl].code} · Số câu ${e.n1}; ${e.n2}; ${e.n3} · Điểm tối đa ${fmt(e.scale10?10:examMax(e))}${e.scale10?` (đã quy đổi: tổng điểm = điểm cộng các phần × 10 ÷ ${fmt(examMax(e))})`:''} · Xuất lúc ${nowStr()}`],[],HEAD,...list.map((x,i)=>scoreRow(i,x))];
+ const sheet=(title,list)=>{const rows=[[title],[`Bài: ${e.name} · ${TPLS[e.tpl].external?esc(TPLS[e.tpl].short):'Phiếu mẫu '+TPLS[e.tpl].code} · Số câu ${e.n1}; ${e.n2}; ${e.n3} · Điểm tối đa ${fmt(e.scale10?10:examMax(e))}${e.scale10?` (đã quy đổi: tổng điểm = điểm cộng các phần × 10 ÷ ${fmt(examMax(e))})`:''} · Xuất lúc ${nowStr()}`],[],HEAD,...list.map((x,i)=>scoreRow(i,x))];
   const sc=list.filter(x=>x.r&&x.r.score).map(x=>x.r.score.total);if(sc.length)rows.push([],['','','Số bài',sc.length],['','','Điểm trung bình',r2(sc.reduce((a,b)=>a+b,0)/sc.length)]);
   const ws=XLSX.utils.aoa_to_sheet(rows);ws['!cols']=cols;ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:9}},{s:{r:1,c:0},e:{r:1,c:9}}];
   for(const a in ws){if(/^B\d+$/.test(a)&&ws[a].t==='s'&&/^\d+$/.test(ws[a].v)){ws[a].z='@';}}return ws;};
