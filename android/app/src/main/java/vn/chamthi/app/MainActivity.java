@@ -44,7 +44,7 @@ import java.io.OutputStream;
 import java.util.ArrayList;
 
 /**
- * App Chấm Thi: bọc trang web (assets/index.html) trong WebView.
+ * App TKMark (Chấm Thi): bọc trang web (assets/index.html) trong WebView.
  * Trang được phục vụ qua https://appassets.androidplatform.net để có "ngữ cảnh bảo mật",
  * nhờ đó camera trực tiếp (tự động quét) và IndexedDB (lưu dữ liệu) hoạt động.
  */
@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
     // Bản web mới nhất trên GitHub (nhánh webapp) và số phiên bản lõi Android (nhánh apk)
     private static final String WEB_URL = "https://raw.githubusercontent.com/HatThi32/CHAMTHI-TN/webapp/index.html";
     private static final String NATIVE_VER_URL = "https://raw.githubusercontent.com/HatThi32/CHAMTHI-TN/apk/version.txt";
-    private static final String APK_URL = "https://github.com/HatThi32/CHAMTHI-TN/raw/apk/ChamThi.apk";
+    private static final String APK_URL = "https://github.com/HatThi32/CHAMTHI-TN/raw/apk/TKMark.apk";
 
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
@@ -201,7 +201,7 @@ public class MainActivity extends Activity {
             try {
                 byte[] fresh = download(WEB_URL);
                 String head = new String(fresh, 0, Math.min(fresh.length, 4000), "UTF-8");
-                if (fresh.length > 100000 && (head.contains("Chấm Thi") || head.contains("ChamthiQM")) && !Arrays.equals(fresh, currentWeb())) {
+                if (fresh.length > 100000 && (head.contains("Chấm Thi") || head.contains("ChamthiQM") || head.contains("TKMark")) && !Arrays.equals(fresh, currentWeb())) {
                     File dir = new File(getFilesDir(), "web");
                     dir.mkdirs();
                     File tmp = new File(dir, "index.html.tmp");
@@ -215,7 +215,7 @@ public class MainActivity extends Activity {
                 int mine = getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
                 if (latest > mine) runOnUiThread(() -> new AlertDialog.Builder(MainActivity.this)
                         .setTitle("Có bản cài đặt mới")
-                        .setMessage("Đã có app ChamthiQM bản " + latest + " (máy đang dùng bản " + mine + "). Tải về và cài đè lên, dữ liệu vẫn giữ nguyên.")
+                        .setMessage("Đã có app TKMark bản " + latest + " (máy đang dùng bản " + mine + "). Tải về và cài đè lên, dữ liệu vẫn giữ nguyên.")
                         .setPositiveButton("Tải về", (d, w) -> {
                             try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(APK_URL))); } catch (Exception ignored) { }
                         })
@@ -282,7 +282,7 @@ public class MainActivity extends Activity {
         return "application/octet-stream";
     }
 
-    /** Cầu nối để trang web lưu tệp (bảng điểm, phiếu, ảnh) vào thư mục Tải xuống/ChamThi. */
+    /** Cầu nối để trang web lưu tệp (bảng điểm, phiếu, ảnh) vào thư mục Tải xuống/TKMark. */
     private class Bridge {
         @JavascriptInterface
         public String saveFile(String name, String base64) {
@@ -294,16 +294,16 @@ public class MainActivity extends Activity {
                     ContentValues v = new ContentValues();
                     v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
                     v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
-                    v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/ChamThi");
+                    v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/TKMark");
                     Uri uri = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
                     if (uri == null) throw new Exception("không tạo được tệp");
                     try (OutputStream os = cr.openOutputStream(uri)) { os.write(bytes); }
                 } else {
-                    File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "ChamThi");
+                    File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "TKMark");
                     dir.mkdirs();
                     try (FileOutputStream os = new FileOutputStream(new File(dir, name))) { os.write(bytes); }
                 }
-                return "Đã lưu " + name + " vào Tải xuống/ChamThi";
+                return "Đã lưu " + name + " vào Tải xuống/TKMark";
             } catch (Exception e) {
                 return "Không lưu được tệp: " + e.getMessage();
             }
