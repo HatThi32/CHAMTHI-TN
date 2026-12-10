@@ -1296,6 +1296,8 @@ function deriveMade(raw,len,keys){raw=String(raw||'');if(len>=raw.length)return 
 // Tỉ lệ dài/rộng của 4 ô định vị phải gần đúng khổ phiếu (các khổ phiếu khác nhau rõ về tỉ lệ) → tránh nhận nhầm khổ
 function aspectOk(d,F){const D=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);const hz=D(d[0],d[1])+D(d[3],d[2]),vt=D(d[0],d[3])+D(d[1],d[2]);if(!vt)return false;
  const r=(hz/vt)/((F.MK[1][0]-F.MK[0][0])/(F.MK[3][1]-F.MK[0][1]));return r>0.76&&r<1.32;}
+// mẫu phiếu có đủ số câu từng phần cho bài kiểm tra không
+const fitsTpl=(tp,ex)=>{const T=TPLS[tp];return!!(T&&ex&&T.p1>=(ex.n1||0)&&T.p2>=(ex.n2||0)&&T.p3>=(ex.n3||0));};
 function analyzeCanvas(cv,ex,hint,fuse){const wantTpl=ex?ex.tpl:null;
  const w=cv.width,h=cv.height,ctx=cv.getContext('2d',{willReadFrequently:true}),id=ctx.getImageData(0,0,w,h),g=toGray(id.data);
  const m0=hint?refineMarkers(g,w,h,hint):findMarkers(g,w,h);
@@ -1304,13 +1306,15 @@ function analyzeCanvas(cv,ex,hint,fuse){const wantTpl=ex?ex.tpl:null;
  // quét tự động (có vị trí 4 góc từ khung hình nhỏ): không dò tổ hợp tốn thời gian, khung hình sau sẽ thử lại
  const quads=function*(){if(m0)yield m0;if(hint)return;for(const q of MQ())yield q;};
  if(!m0&&(hint||!MQ().length))return{error:'Không thấy đủ 4 ô vuông đen ở 4 góc phiếu. Chụp thẳng từ trên xuống, để lọt cả 4 góc và đặt phiếu trên nền phẳng.'};
- let H=null,lk=null,other=null;
+ let H=null,lk=null,other=null,alt=null;
  let F=null;
- outer:for(const m of quads())for(const FF of [FMT.a4,FMT.g,FMT.a5,FMT.h2,FMT.t3,FMT.qm,FMT.bgd])for(let r=0;r<4;r++){const dst=[0,1,2,3].map(i=>m[(i+r)%4]);if(!aspectOk(dst,FF))continue;const Hm=homography(FF.MK,dst);if(!Hm)continue;const c=FF.marks?(readQM(g,w,h,Hm,FF)>0?FF.id:null):readCode(g,w,h,Hm,FF);if(c){if(wantTpl&&LAYS[c].tpl!==wantTpl){if(!other)other=c;continue;}H=Hm;lk=c;F=FF;break outer;}}
+ outer:for(const m of quads())for(const FF of [FMT.a4,FMT.g,FMT.a5,FMT.h2,FMT.t3,FMT.qm,FMT.bgd])for(let r=0;r<4;r++){const dst=[0,1,2,3].map(i=>m[(i+r)%4]);if(!aspectOk(dst,FF))continue;const Hm=homography(FF.MK,dst);if(!Hm)continue;const c=FF.marks?(readQM(g,w,h,Hm,FF)>0?FF.id:null):readCode(g,w,h,Hm,FF);if(c){if(wantTpl&&LAYS[c].tpl!==wantTpl){if(!other)other=c;if(!alt&&fitsTpl(LAYS[c].tpl,ex))alt={Hm,c,FF};continue;}H=Hm;lk=c;F=FF;break outer;}}
+ // phiếu khác mẫu của bài nhưng đủ chỗ cho số câu của bài → vẫn chấm (giáo viên in nhầm mẫu, hoặc học sinh làm trên phiếu của Bộ/QM)
+ if(!H&&alt){H=alt.Hm;lk=alt.c;F=alt.FF;}
  if(!H&&other){const nm=T=>T.external?T.short:`mẫu ${T.code} (${T.short})`;return{error:`Đây là ${nm(TPLS[LAYS[other].tpl])}, nhưng bài kiểm tra này dùng ${nm(TPLS[wantTpl])}. Vào Sửa bài kiểm tra để đổi mẫu phiếu nếu cần.`};}
  if(!H)return{error:'Không đọc được ô mã mẫu phiếu ở cạnh dưới phiếu. Kiểm tra cạnh dưới có bị ngón tay che, bị lóa đèn không; phiếu nửa trang phải cắt rời trước khi quét.'};
  const tplId=LAYS[lk].tpl;
- if(wantTpl&&tplId!==wantTpl){const nm=T=>T.external?T.short:`mẫu ${T.code} (${T.short})`;return{error:`Đây là ${nm(TPLS[tplId])}, nhưng bài kiểm tra này dùng ${nm(TPLS[wantTpl])}. Vào Sửa bài kiểm tra để đổi mẫu phiếu nếu cần.`};}
+ if(wantTpl&&tplId!==wantTpl&&!fitsTpl(tplId,ex)){const nm=T=>T.external?T.short:`mẫu ${T.code} (${T.short})`;return{error:`Đây là ${nm(TPLS[tplId])}, nhưng bài kiểm tra này dùng ${nm(TPLS[wantTpl])}. Vào Sửa bài kiểm tra để đổi mẫu phiếu nếu cần.`};}
  // Đọc ô tô trên kênh màu đỏ: mực xanh/đen và bút chì đậm rõ, nét bút đỏ chấm bài của giáo viên gần như biến mất
  // (phiếu của Bộ in ô tròn màu hồng đỏ, gần như biến mất trên kênh đỏ → đọc trên kênh xanh lá)
  const gr=new Uint8Array(w*h);{const ch=F.id==='bgd'?1:0;for(let i=0,j=ch;i<gr.length;i++,j+=4)gr[i]=id.data[j];}
@@ -1391,8 +1395,10 @@ function analyzeCanvas(cv,ex,hint,fuse){const wantTpl=ex?ex.tpl:null;
  // Mã đề không tô / tô chưa đủ: nếu chỉ khớp đúng MỘT mã đề có đáp án thì dùng mã đó (ghi chú để giáo viên biết), còn lại báo đỏ
  if(ex&&ex.keys&&!ex.keys[ans.made]&&/[_?]/.test(ans.made)){const pat=ans.made,ks=Object.keys(ex.keys).filter(k=>k.length===pat.length&&[...pat].every((c,i)=>c==='_'||c==='?'||c===k[i]));
   if(ks.length===1){flags.push(/^_+$/.test(pat)?`Không tô mã đề: app dùng mã đề ${ks[0]} (mã duy nhất khớp)`:`Mã đề tô chưa rõ (${pat.replace(/_/g,'·')}): app chọn mã đề ${ks[0]}`);ans.made=ks[0];}}
+ // bài chỉ có MỘT mã đề mà học sinh tô mã khác → vẫn chấm theo mã đề duy nhất, ghi chú để giáo viên biết
+ if(ex&&ex.keys&&!ex.keys[ans.made]){const ks=Object.keys(ex.keys);if(ks.length===1){flags.push(`Mã đề tô là ${ans.made.replace(/_/g,'·')||'(trống)'}, bài chỉ có mã đề ${ks[0]}: app chấm theo mã ${ks[0]}`);ans.made=ks[0];}}
  const disp=warpRGB(id.data,w,h,H,6,F);
- return{tplId,lk,ans,offs,disp,flags,unsure:uu,rs,lv,dbg:{p3x:L.p3.map(q=>[0,1,2,3].map(j=>{const o=[];if(j===0)o.push(q.minus);if(q.comma[j])o.push(q.comma[j]);o.push(...q.digits[j]);return o.map(b=>+fx.get(b).toFixed(3)).join(" ")})),T,e0,f0,M,base:Object.fromEntries([...base].map(([k,v])=>[k,+v.toFixed(3)])),raw:L.p1.map(q=>q.map(b=>+fills.get(b).toFixed(3))),raw2:L.p2.map(q=>q.map(r=>r.map(b=>+fills.get(b).toFixed(3)))),p1:L.p1.map(q=>q.map(b=>+fx.get(b).toFixed(3))),p2:L.p2.map(q=>q.map(r=>r.map(b=>+fx.get(b).toFixed(3)))),made:L.made.map(c=>c.map(b=>+fx.get(b).toFixed(3)))}};
+ return{tplId,lk,ans,offs,disp,flags,unsure:uu,rs,lv,pxmm,dbg:{p3x:L.p3.map(q=>[0,1,2,3].map(j=>{const o=[];if(j===0)o.push(q.minus);if(q.comma[j])o.push(q.comma[j]);o.push(...q.digits[j]);return o.map(b=>+fx.get(b).toFixed(3)).join(" ")})),T,e0,f0,M,base:Object.fromEntries([...base].map(([k,v])=>[k,+v.toFixed(3)])),raw:L.p1.map(q=>q.map(b=>+fills.get(b).toFixed(3))),raw2:L.p2.map(q=>q.map(r=>r.map(b=>+fills.get(b).toFixed(3)))),p1:L.p1.map(q=>q.map(b=>+fx.get(b).toFixed(3))),p2:L.p2.map(q=>q.map(r=>r.map(b=>+fx.get(b).toFixed(3)))),made:L.made.map(c=>c.map(b=>+fx.get(b).toFixed(3)))}};
 }
 const unsureMsg=u=>`Chưa chắc chắn ở ${u.slice(0,6).join(', ')}${u.length>6?'… ('+u.length+' chỗ)':''}: ô tô mờ, tô chưa kín hoặc tẩy chưa sạch.`;
 
@@ -2153,6 +2159,7 @@ async function startLive(e){
  const video=ov.querySelector('video'),cv=ov.querySelector('.lov'),cx=cv.getContext('2d'),st=ov.querySelector('#lSt');
  video.srcObject=stream;try{await video.play();}catch(x){}
  try{const tr=stream.getVideoTracks()[0],cap=tr.getCapabilities?tr.getCapabilities():{};const adv={};if((cap.focusMode||[]).includes('continuous'))adv.focusMode='continuous';if((cap.exposureMode||[]).includes('continuous'))adv.exposureMode='continuous';if(Object.keys(adv).length)await tr.applyConstraints({advanced:[adv]});}catch(x){}
+ (async()=>{try{const tr=stream.getVideoTracks()[0];for(const c of [{width:{ideal:1920},height:{ideal:1080}},{width:{ideal:1280},height:{ideal:720}}]){if(Math.max(video.videoWidth,video.videoHeight)>=1200)break;await tr.applyConstraints(c).catch(()=>{});await new Promise(r=>setTimeout(r,300));}}catch(x){}})();
  let wake=null;try{wake=await navigator.wakeLock.request('screen');}catch(x){}
  const small=document.createElement('canvas'),sx=small.getContext('2d',{willReadFrequently:true});
  let running=true,prev=null,stable=0,lost=0,busy=false,needLost=false,lastFp='',recheckAt=0,coolUntil=0,msgUntil=0,lastErrTone=0;
@@ -2162,13 +2169,13 @@ async function startLive(e){
  ov.querySelector('#lStop').onclick=stop;
  ov.querySelector('#lShot').onclick=()=>{if(!busy)capture(null,true);};
  let resT=0;const showRes=r=>{const el=ov.querySelector('#lRes');el.hidden=false;clearTimeout(resT);resT=setTimeout(()=>{el.hidden=true;},r.issues.some(critical)?6000:4000);const crit=r.issues.filter(critical);
-  el.innerHTML=`<div class="row"><div class="grow"><b>${esc(dn(r)||rTitle(r))}</b><div class="note num">SBD ${esc(sbdTxt(r))} · Mã đề ${esc(r.ans.made)} · bài thứ ${session.count}</div></div>${r.score?`<div class="score" style="font-size:34px">${fmt(r.score.total)}</div>`:`<div class="score" style="font-size:15px;line-height:1.2;text-align:center">Chưa có<br>đáp án</div>`}</div>${crit.length?`<div class="badbox">${crit.map(esc).join('<br>')}</div>`:''}${r.issues.filter(i=>!critical(i)).slice(0,3).map(i=>`<span class="pill warn">${esc(i)}</span>`).join(' ')}`;
+  el.innerHTML=`<div class="row"><div class="grow"><b>${esc(dn(r)||rTitle(r))}</b><div class="note num">SBD ${esc(sbdTxt(r))} · Mã đề ${esc(r.ans.made)} · bài thứ ${session.count}</div></div>${r.score?`<div class="score" style="font-size:34px">${fmt(r.score.total)}</div>`:`<div class="score" style="font-size:15px;line-height:1.2;text-align:center">${e.keys&&Object.keys(e.keys).length?`Mã đề ${esc(r.ans.made.replace(/_/g,"·"))}<br>chưa có đáp án`:"Chưa nhập<br>đáp án"}</div>`}</div>${crit.length?`<div class="badbox">${crit.map(esc).join('<br>')}</div>`:''}${r.issues.filter(i=>!critical(i)).slice(0,3).map(i=>`<span class="pill warn">${esc(i)}</span>`).join(' ')}`;
   ov.querySelector('#lCnt').textContent=session.count+' bài';};
  const geom=m=>{const d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);const [tl,tr,br,bl]=m;const top=d(tl,tr),bot=d(bl,br),lef=d(tl,bl),rig=d(tr,br);
   let area=0;for(let i=0;i<4;i++){const a=m[i],b=m[(i+1)%4];area+=a[0]*b[1]-b[0]*a[1];}area=Math.abs(area)/2;
   const h=(top+bot)/2,v=(lef+rig)/2,asp=Math.max(h,v)/Math.min(h,v);
   return{area,par:Math.max(top/bot,bot/top,lef/rig,rig/lef),asp};};
- let hist=[],lastKey=null,lostAt=0,errSince=0,silentSince=0,lostSince=0,dupFp=null,dupSince=0,fuse={};
+ let tryAt=0,hist=[],lastKey=null,lostAt=0,errSince=0,silentSince=0,lostSince=0,dupFp=null,dupSince=0,fuse={};
  const capture=async(hintN,force)=>{busy=true;await new Promise(r=>setTimeout(r,0));
   try{const vw=video.videoWidth,vh=video.videoHeight;let k=Math.min(1,1920/Math.max(vw,vh));
    // phiếu đã chiếm gần hết khung hình (độ phân giải dư so với ~5,5 điểm ảnh/mm cần đọc): thu nhỏ ảnh trước khi phân tích → chấm nhanh hơn hẳn trên máy yếu
@@ -2180,13 +2187,13 @@ async function startLive(e){
    // Lỗi không do ánh sáng (không đọc được ô mã mẫu phiếu, sai mẫu phiếu, không bắt được 4 ô vuông ở độ phân giải đầy đủ…):
    // một khung hình lỗi thì bỏ qua thử khung sau; lỗi kéo dài quá 1,2 giây thì HIỆN RÕ lý do để giáo viên biết mà xử lý (trước đây im lặng → tưởng app treo)
    if(A.error&&!A.quality){stable=0;hist=[];busy=false;if(!silentSince)silentSince=nowE;
-    if(force)flash(A.error,'err',3500);coolUntil=nowE+60;return;}
+    if(force||nowE-silentSince>900)flash(A.error,'err',force?3500:1500);coolUntil=nowE+60;return;}
    silentSince=0;
    // chói đèn: không dừng hẳn mà chụp tiếp nhanh để ghép — mỗi lần điện thoại nghiêng đi, vệt chói dời chỗ, app nhặt thêm các ô đã nhìn rõ
    if(A.glare){hist=[];flash('Hãy tắt/che đèn huỳnh quang để đảm bảo kết quả chấm chính xác','err',1600);coolUntil=performance.now()+150;stable=0;busy=false;return;}
    // ảnh mờ/thiếu sáng ở khung hình này: thử ngay khung sau (các ô đã nhìn rõ ở khung trước được ghép lại); chỉ báo lỗi khi kéo dài quá 0,8 giây
    if(A.error){hist=[];const now=performance.now();if(!errSince)errSince=now;
-    if(force)flash(A.error.split('. ')[0]+'.','err',3000);
+    if(force||now-errSince>1100)flash(A.error.split('. ')[0]+'.','err',force?3000:1300);
     coolUntil=now+60;stable=0;busy=false;return;}
    errSince=0;
    const key=ansKey(A.ans,A.unsure),fp=key.join('|');
@@ -2204,9 +2211,9 @@ async function startLive(e){
    // Nhiều ô lưng chừng cùng lúc (≥4) là dấu hiệu ảnh chưa ổn (lệch hàng, cong phiếu…) → khi đó bắt buộc hai lần đọc giống hệt nhau từng ô như cũ
    const fpU=fpOf(A.ans)+'|'+A.unsure.join(','),nU=k=>k.filter(x=>x==='~').length;
    if(!force){const m=hist.find(h=>keyDiff(h.key,key)===0&&(nU(h.key)+nU(key)<=3||h.fpU===fpU));hist.unshift({key,fpU,uns:A.unsure.slice()});if(hist.length>3)hist.length=3;
-    if(!m){coolUntil=now2+30;busy=false;return;}
+    if(!m){coolUntil=now2+30;if(!tryAt)tryAt=now2;else if(now2-tryAt>1800)flash('Giữ yên điện thoại thêm một chút…','',1000);busy=false;return;}
     for(const u of m.uns)if(!A.unsure.includes(u))A.unsure.push(u);}
-   hist=[];
+   hist=[];tryAt=0;
    if(A.unsure.length)A.flags.push('Cần kiểm tra: '+A.unsure.slice(0,8).join(', '));
    tone([1800],0.04);{const fl=document.createElement('div');fl.className='lflash';ov.appendChild(fl);setTimeout(()=>fl.remove(),260);}
    fuse={};dupFp=null;const {res}=await saveAnalysis(e,A);session.fps.add(fp);session.count++;session.last=res;lastFp=fp;lastKey=ansKey(A.ans,A.unsure);needLost=true;recheckAt=performance.now()+700;
@@ -2219,7 +2226,7 @@ async function startLive(e){
  // Khung ngắm kiểu QM: 4 khung xanh lớn ở 4 góc, mỗi khung tự tìm ô vuông đen nằm trong nó
  const F=lay(exLayKey(e)).F,mkW=F.MK[1][0]-F.MK[0][0],mkH=F.MK[3][1]-F.MK[0][1];
  // mọi khổ phiếu có thể của bài này (học sinh có thể làm trên phiếu in theo mẫu cũ hoặc mẫu mới)
- const ratios=[...new Set(Object.values(LAYS).filter(D=>D.tpl===e.tpl).map(D=>{const G=fmtOf(D.t);return +((G.MK[1][0]-G.MK[0][0])/(G.MK[3][1]-G.MK[0][1])).toFixed(3);}))];
+ const ratios=[...new Set(Object.values(LAYS).filter(D=>D.tpl===e.tpl||fitsTpl(D.tpl,e)).map(D=>{const G=fmtOf(D.t);return +((G.MK[1][0]-G.MK[0][0])/(G.MK[3][1]-G.MK[0][1])).toFixed(3);}))];
  const guide=(W,H)=>{const g=liveGuide(W,H,F,ov.clientWidth||W,ov.clientHeight||H);g.ratios=ratios;return g;};
  const drawGuide=(g,hit)=>{cx.save();
   // khung camera được phóng to ra màn hình: quy độ dày nét về khoảng 2 px màn hình cho mảnh, gọn
@@ -2246,7 +2253,7 @@ async function startLive(e){
     drawGuide(GD,hit);
     if(stable>=1&&now>coolUntil&&(!needLost||now>recheckAt)){await capture(hit.map(c=>[c.x/W,c.y/H,Math.sqrt(c.a)/W]));if(!running)return;}
    }else{lastHits=null;stable=0;if(n===0){lost++;if(!lostAt)lostAt=now;if(lost>=3&&now-lostAt>=450){needLost=false;dupFp=null;fuse={};hist=[];errSince=0;silentSince=0;}}else{lost=0;lostAt=0;}
-    if(!lostSince)lostSince=now;setSt('');drawGuide(GD,hit);}
+    if(!lostSince)lostSince=now;tryAt=0;if(n>0&&now-lostSince>2000)flash('Đưa cả 4 ô vuông đen vào 4 khung xanh','',700);else setSt('');drawGuide(GD,hit);}
   }
   }catch(err){busy=false;stable=0;}
   // luôn hẹn lần quét tiếp theo, kể cả khi có lỗi bất ngờ (trước đây lỗi làm vòng quét dừng hẳn)
