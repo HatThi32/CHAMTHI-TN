@@ -1693,10 +1693,12 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-more]');
  modal(`<h2>${esc(e.name)}</h2>
  <button class="opt" data-m="open"><span class="ic">${ICON.list}</span><span><b>Mở bài kiểm tra</b><span>Đáp án, chấm bài, kết quả, thống kê</span></span></button>
  <button class="opt" data-m="edit"><span class="ic">${ICON.edit}</span><span><b>Sửa tên, số câu, thang điểm</b><span>Đổi xong app tự chấm lại các bài đã quét</span></span></button>
+ <button class="opt" data-m="kxlsx"><span class="ic">${ICON.exp}</span><span><b>Xuất file đáp án (.xlsx)</b><span>${Object.keys(e.keys).length?Object.keys(e.keys).length+' mã đề, mỗi cột một mã, kèm bảng đối chiếu câu với đề gốc':'Chưa có đáp án – tải file Excel mẫu để nhập'}</span></span></button>
+ <button class="opt" data-m="kqr"${Object.keys(e.keys).length?'':' disabled style="opacity:.5"'}><span class="ic">${ICON.qr}</span><span><b>Chia sẻ mã QR đáp án</b><span>Đồng nghiệp quét mã là có bài kiểm tra với đủ đáp án</span></span></button>
  <button class="opt" data-m="merge"><span class="ic">${ICON.merge}</span><span><b>Gộp với bài kiểm tra khác</b><span>Chấm chung mọi mã đề của nhiều bài trong một bài</span></span></button>
  <button class="opt" data-m="exp"><span class="ic">${ICON.exp}</span><span><b>Xuất kết quả</b><span>Bảng điểm Excel, ảnh bài làm, mã QR tra điểm</span></span></button>
  <button class="opt danger" data-m="del"><span class="ic">${ICON.trash}</span><span><b>Xóa bài kiểm tra</b><span>Xóa đáp án, ảnh và điểm của bài này</span></span></button>
- <div class="row" style="justify-content:flex-end"><button class="btn" data-m="x">Đóng</button></div>`,a=>{const P={id:e.id};if(a==='open')go('exam',P);if(a==='edit')go('examForm',P);if(a==='exp')go('export',P);if(a==='merge')go('merge',P);if(a==='del')setTimeout(()=>deleteExam(e),60);});},true);
+ <div class="row" style="justify-content:flex-end"><button class="btn" data-m="x">Đóng</button></div>`,a=>{const P={id:e.id};if(a==='open')go('exam',P);if(a==='edit')go('examForm',P);if(a==='exp')go('export',P);if(a==='merge')go('merge',P);if(a==='kxlsx')keyTemplate(e);if(a==='kqr'&&Object.keys(e.keys).length)showKeyQR(e);if(a==='del')setTimeout(()=>deleteExam(e),60);});},true);
 // Thẻ bài kiểm tra: bấm "Chấm bài" là mở camera ngay, bấm "Kết quả" xem bài đã chấm
 function examCard(e,n){const P=esc(JSON.stringify({id:e.id})),PA=esc(JSON.stringify({id:e.id,auto:1})),nk=Object.keys(e.keys).length;
  return`<div class="ecard"><div class="ehw"><button class="eh" data-go="exam" data-p='${P}'><b>${esc(e.name)}</b>
@@ -1900,7 +1902,7 @@ V.keys=async(p)=>{
  const list=ks.map(m=>{const k=e.keys[m],done=k.p1.filter(Boolean).length;return`<button class="mi" data-go="keyEdit" data-p='${esc(JSON.stringify({id:e.id,made:m}))}'><span class="ic">${ICON.key}</span><span class="tx"><b>Mã đề ${esc(m)}</b><span>Phần I: ${k.p1.slice(0,e.n1).map(x=>x||'·').join('')}</span></span><span class="chev">${ICON.chev}</span></button>`}).join('');
  return{title:'Đáp án · '+e.name,html:`
  ${list?`<div class="menu">${list}</div>`:`<div class="empty"><b>Chưa có đáp án</b><span>Thêm đáp án cho từng mã đề: nhập tay, nhập từ file Excel, hoặc quét một phiếu đã tô sẵn đáp án.</span></div>`}
- <div class="row"><button class="btn grow" id="kTpl">${ICON.exp} Tải file Excel mẫu</button><button class="btn grow" id="kQr" ${ks.length?'':'disabled'}>${ICON.qr} Chia sẻ mã QR</button></div>`,
+ <div class="row"><button class="btn grow" id="kTpl">${ICON.exp} ${ks.length?'Xuất file đáp án (.xlsx)':'Tải file Excel mẫu'}</button><button class="btn grow" id="kQr" ${ks.length?'':'disabled'}>${ICON.qr} Chia sẻ mã QR</button></div>`,
  fab:{label:'Thêm đáp án',fn:()=>modal(`<h2>Thêm đáp án</h2>
   <button class="opt" data-m="man"><span class="ic">${ICON.edit}</span><span><b>Nhập thủ công</b><span>Chạm chọn đáp án từng câu</span></span></button>
   <label class="opt" for="fXls" data-m="xls" role="button"><span class="ic">${ICON.list}</span><span><b>File Excel</b><span>Nhiều mã đề một lần, theo file mẫu</span></span></label>
@@ -1960,6 +1962,9 @@ async function keyTemplate(e){
  const ws=XLSX.utils.aoa_to_sheet(rows);ws['!merges']=merges;ws['!cols']=[{wch:8},...cols.map(()=>({wch:10}))];
  for(const a in ws){if(a[0]==='!')continue;if(ws[a].t==='n'&&!/^A\d+$/.test(a)){ws[a].t='s';ws[a].v=String(ws[a].v);}if(ws[a].t==='s')ws[a].z='@';}
  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Bảng đáp án');
+ if(ks.some(m=>e.keys[m].src)){const PN=['PHẦN I. TRẮC NGHIỆM NHIỀU LỰA CHỌN','PHẦN II. TRẮC NGHIỆM ĐÚNG/SAI','PHẦN III. TRẢ LỜI NGẮN'],map=[['Mã đề','Phần','Câu','Đáp án','Câu ở đề gốc']];
+  for(const m of ks){const k=e.keys[m],sr=k.src;if(!sr)continue;['p1','p2','p3'].forEach((p,pi)=>{const n=[e.n1,e.n2,e.n3][pi];for(let i=0;i<n;i++){const o=sr[p]&&sr[p][i];if(o==null)continue;const a=pi===1?(k.p2[i]||[]).map(v=>v==null?'':v?'Đ':'S').join(''):(k[p][i]||'');map.push([String(m),PN[pi],i+1,a,o+1]);}});}
+  const ws2=XLSX.utils.aoa_to_sheet(map);ws2['!cols']=[{wch:8},{wch:36},{wch:6},{wch:9},{wch:13}];XLSX.utils.book_append_sheet(wb,ws2,'Đối chiếu câu');}
  await saveFile('Dap_an_'+safeName(e.name).replace(/ /g,'_')+'.xlsx',XLSX.write(wb,{type:'array',bookType:'xlsx'}));
 }
 function readBuf(file){if(file.arrayBuffer)return file.arrayBuffer().catch(()=>readBufFR(file));return readBufFR(file);}
@@ -2087,12 +2092,12 @@ async function liveQR(onText){
    if(r&&r.data){buzz(60);stop();onText(r.data);return;}}setTimeout(tick,180);};setTimeout(tick,300);
 }
 // Định dạng mã QR đáp án: CTD1~tên~mẫu~n1_n2_n3~độ dài mã đề~điểm~mã:P1:P2:P3;...
-function keyQRString(e){
+function keyQRString(e,noSrc){
  const pts=[e.p1pt,e.p3pt,...p2of(e)].join('_');
  const ks=Object.keys(e.keys).sort().map(m=>{const k=e.keys[m];return m+':'+k.p1.slice(0,e.n1).map(x=>x||'-').join('')+':'+k.p2.slice(0,e.n2).map(r=>r.map(v=>v==null?'-':v?'D':'S').join('')).join('')+':'+k.p3.slice(0,e.n3).map(x=>encodeURIComponent(x||'')).join('!');});
  const B64='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_',enc=(a,n)=>{let t='';for(let i=0;i<n;i++){const v=a&&a[i];if(!(v>=0&&v<64))return null;t+=B64[v];}return t;};
  const sm=Object.keys(e.keys).sort().map(m=>{const r=e.keys[m].src;if(!r)return null;const a=enc(r.p1,e.n1),b=enc(r.p2,e.n2),c=enc(r.p3,e.n3);return a!=null&&b!=null&&c!=null?m+':'+a+'.'+b+'.'+c:null;}).filter(Boolean);
- const out=['CTD1',encodeURIComponent(e.name),e.tpl,[e.n1,e.n2,e.n3].join('_'),e.madeLen||3,pts,ks.join(';')];if(sm.length)out.push(sm.join(';'));return out.join('~');
+ const out=['CTD1',encodeURIComponent(e.name),e.tpl,[e.n1,e.n2,e.n3].join('_'),e.madeLen||3,pts,ks.join(';')];if(sm.length&&!noSrc)out.push(sm.join(';'));return out.join('~');
 }
 function parseKeyQR(t){
  const p=String(t||'').trim().split('~');if(p[0]!=='CTD1'||p.length<7)return null;
@@ -2117,7 +2122,8 @@ function examFromQR(t){
 }
 function showKeyQR(e){
  if(!need('qrcode','tạo mã QR'))return;
- let c;try{c=qrCanvas(keyQRString(e),6);}catch(err){toast('Đáp án quá dài để đưa vào một mã QR.',5000);return;}
+ // nhiều mã đề (vd sau khi gộp 8 mã): nếu quá dài thì bỏ bảng đối chiếu câu với đề gốc cho vừa một mã QR
+ let c;try{c=qrCanvas(keyQRString(e),6);}catch(err){try{c=qrCanvas(keyQRString(e,true),6);toast('Mã QR không kèm bảng đối chiếu câu với đề gốc (đáp án nhiều mã đề). Muốn đủ thông tin thống kê, hãy gửi file đáp án .xlsx.',6000);}catch(err2){toast('Đáp án quá dài để đưa vào một mã QR. Hãy gửi file đáp án .xlsx cho đồng nghiệp.',6000);return;}}
  modal(`<h2>Mã QR đáp án</h2><div class="note">Đồng nghiệp mở app TKMark → Danh sách chấm → + Tạo mới → Từ mã QR đáp án, rồi quét mã này. Bài kiểm tra được tạo với đủ ${Object.keys(e.keys).length} mã đề, số câu và cách tính điểm.</div>
  <div id="qrBox" style="background:#fff;border-radius:12px;padding:8px;align-self:center;max-width:100%"></div>
  <div class="row" style="justify-content:flex-end"><button class="btn" data-m="x">Đóng</button><button class="btn pri" data-m="save">Lưu ảnh mã QR</button></div>`,async a=>{if(a==='save'){saveFile('QR_dap_an_'+safeName(e.name).replace(/ /g,'_')+'.png',await canvasBlob(c,'image/png'));return false;}});
