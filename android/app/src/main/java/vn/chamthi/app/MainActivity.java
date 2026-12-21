@@ -33,7 +33,7 @@ import androidx.core.content.FileProvider;
 
 import com.google.android.gms.auth.api.identity.AuthorizationRequest;
 import com.google.android.gms.auth.api.identity.AuthorizationResult;
-import com.google.android.gms.auth.api.identity.ClearTokenRequest;
+import com.google.android.gms.auth.GoogleAuthUtil;
 import com.google.android.gms.auth.api.identity.Identity;
 import com.google.android.gms.common.api.Scope;
 
@@ -332,10 +332,8 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void driveClearToken(String token) {
-            try {
-                Identity.getAuthorizationClient(MainActivity.this)
-                        .clearToken(ClearTokenRequest.builder().setToken(token).build());
-            } catch (Exception ignored) { }
+            // xóa mã đã hết hạn khỏi bộ nhớ đệm để lần xin sau nhận mã mới (phải chạy ngoài luồng giao diện)
+            new Thread(() -> { try { GoogleAuthUtil.clearToken(MainActivity.this, token); } catch (Exception ignored) { } }).start();
         }
 
         @JavascriptInterface
