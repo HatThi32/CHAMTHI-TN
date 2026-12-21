@@ -30,6 +30,14 @@ import android.webkit.WebViewClient;
 import android.widget.Toast;
 
 import androidx.core.content.FileProvider;
+
+import com.google.android.gms.auth.api.identity.AuthorizationRequest;
+import com.google.android.gms.auth.api.identity.AuthorizationResult;
+import com.google.android.gms.auth.api.identity.ClearTokenRequest;
+import com.google.android.gms.auth.api.identity.Identity;
+import com.google.android.gms.common.api.Scope;
+
+import org.json.JSONObject;
 import androidx.webkit.WebViewAssetLoader;
 
 import java.io.ByteArrayOutputStream;
@@ -51,6 +59,9 @@ import java.util.ArrayList;
 public class MainActivity extends Activity {
     private static final int REQ_FILE = 11;
     private static final int REQ_CAM_PERM = 21;
+    private static final int REQ_AUTH = 31;
+    // Đồng bộ Google Drive: chỉ xin quyền thư mục ẩn dành riêng cho app (drive.appdata)
+    private static final String DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.appdata";
     private static final String START_URL = "https://appassets.androidplatform.net/app/index.html";
     // Bản web mới nhất trên GitHub (nhánh webapp) và số phiên bản lõi Android (nhánh apk)
     private static final String WEB_URL = "https://raw.githubusercontent.com/HatThi32/CHAMTHI-TN/webapp/index.html";
@@ -243,6 +254,15 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_AUTH) {
+            try {
+                AuthorizationResult r = Identity.getAuthorizationClient(this).getAuthorizationResultFromIntent(data);
+                driveReply(r.getAccessToken() != null ? "tok:" + r.getAccessToken() : "err:Chưa được cấp quyền Google Drive");
+            } catch (Exception e) {
+                driveReply("err:" + (resultCode == RESULT_CANCELED ? "Đã hủy đăng nhập" : String.valueOf(e.getMessage())));
+            }
+            return;
+        }
         if (requestCode != REQ_FILE || fileCallback == null) return;
         Uri[] result = null;
         if (resultCode == RESULT_OK) {
@@ -283,7 +303,41 @@ public class MainActivity extends Activity {
     }
 
     /** Cầu nối để trang web lưu tệp (bảng điểm, phiếu, ảnh) vào thư mục Tải xuống/TKMark. */
+    // ---------- Đăng nhập Google (Google Play services) để đồng bộ Drive ----------
+    private void driveReply(String v) {
+        runOnUiThread(() -> web.evaluateJavascript("window.__gdTok&&window.__gdTok(" + JSONObject.quote(v) + ")", null));
+    }
+
+    private void driveAuth(boolean interactive) {
+        AuthorizationRequest req = AuthorizationRequest.builder()
+                .setRequestedScopes(Arrays.asList(new Scope(DRIVE_SCOPE)))
+                .build();
+        Identity.getAuthorizationClient(this).authorize(req)
+                .addOnSuccessListener(res -> {
+                    if (res.hasResolution()) {
+                        if (!interactive || res.getPendingIntent() == null) { driveReply("need"); return; }
+                        try {
+                            startIntentSenderForResult(res.getPendingIntent().getIntentSender(), REQ_AUTH, null, 0, 0, 0, null);
+                        } catch (Exception e) { driveReply("err:" + e.getMessage()); }
+                    } else {
+                        driveReply(res.getAccessToken() != null ? "tok:" + res.getAccessToken() : "need");
+                    }
+                })
+                .addOnFailureListener(e -> driveReply("err:" + e.getMessage()));
+    }
+
     private class Bridge {
+        @JavascriptInterface
+        public void driveToken(boolean interactive) { runOnUiThread(() -> driveAuth(interactive)); }
+
+        @JavascriptInterface
+        public void driveClearToken(String token) {
+            try {
+                Identity.getAuthorizationClient(MainActivity.this)
+                        .clearToken(ClearTokenRequest.builder().setToken(token).build());
+            } catch (Exception ignored) { }
+        }
+
         @JavascriptInterface
         public String saveFile(String name, String base64) {
             try {
