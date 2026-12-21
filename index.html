@@ -756,6 +756,7 @@ const fmt2=n=>{const v=r3(n);return Math.abs(v*100-Math.round(v*100))>1e-6?v.toF
 const nowStr=()=>{const d=new Date(),p=x=>String(x).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`};
 const safeName=s=>String(s||'').normalize('NFC').replace(/[\\/:*?"<>|]+/g,'-').replace(/\s+/g,' ').trim().slice(0,80)||'khong-ten';
 const ICON={
+ merge:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3v6a6 6 0 0 0 6 6h0a6 6 0 0 1 6 6v0M18 3v6a6 6 0 0 1-6 6M12 15v6"/><path d="M3 6l3-3 3 3M15 6l3-3 3 3"/></svg>',
  shuf:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>',
  list:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
  sheet:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 2h9l4 4v16H6z"/><circle cx="10" cy="11" r="1.6"/><circle cx="14.5" cy="11" r="1.6"/><circle cx="10" cy="16" r="1.6"/><circle cx="14.5" cy="16" r="1.6" fill="currentColor"/></svg>',
@@ -1569,9 +1570,10 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-more]');
  modal(`<h2>${esc(e.name)}</h2>
  <button class="opt" data-m="open"><span class="ic">${ICON.list}</span><span><b>Mở bài kiểm tra</b><span>Đáp án, chấm bài, kết quả, thống kê</span></span></button>
  <button class="opt" data-m="edit"><span class="ic">${ICON.edit}</span><span><b>Sửa tên, số câu, thang điểm</b><span>Đổi xong app tự chấm lại các bài đã quét</span></span></button>
+ <button class="opt" data-m="merge"><span class="ic">${ICON.merge}</span><span><b>Gộp với bài kiểm tra khác</b><span>Chấm chung mọi mã đề của nhiều bài trong một bài</span></span></button>
  <button class="opt" data-m="exp"><span class="ic">${ICON.exp}</span><span><b>Xuất kết quả</b><span>Bảng điểm Excel, ảnh bài làm, mã QR tra điểm</span></span></button>
  <button class="opt danger" data-m="del"><span class="ic">${ICON.trash}</span><span><b>Xóa bài kiểm tra</b><span>Xóa đáp án, ảnh và điểm của bài này</span></span></button>
- <div class="row" style="justify-content:flex-end"><button class="btn" data-m="x">Đóng</button></div>`,a=>{const P={id:e.id};if(a==='open')go('exam',P);if(a==='edit')go('examForm',P);if(a==='exp')go('export',P);if(a==='del')setTimeout(()=>deleteExam(e),60);});},true);
+ <div class="row" style="justify-content:flex-end"><button class="btn" data-m="x">Đóng</button></div>`,a=>{const P={id:e.id};if(a==='open')go('exam',P);if(a==='edit')go('examForm',P);if(a==='exp')go('export',P);if(a==='merge')go('merge',P);if(a==='del')setTimeout(()=>deleteExam(e),60);});},true);
 // Thẻ bài kiểm tra: bấm "Chấm bài" là mở camera ngay, bấm "Kết quả" xem bài đã chấm
 function examCard(e,n){const P=esc(JSON.stringify({id:e.id})),PA=esc(JSON.stringify({id:e.id,auto:1})),nk=Object.keys(e.keys).length;
  return`<div class="ecard"><div class="ehw"><button class="eh" data-go="exam" data-p='${P}'><b>${esc(e.name)}</b>
@@ -1726,9 +1728,46 @@ V.exam=async(p)=>{window.__autoLive=true;
  ${mi('key','Đáp án',nk?nk+' mã đề: '+Object.keys(e.keys).sort().join(', '):'Chưa có đáp án','keys',P)}
  ${mi('exp','Xuất kết quả','Bảng điểm Excel, thư mục ảnh bài làm','export',P)}
  ${mi('chart','Thống kê · Phổ điểm','Xếp loại, phổ điểm, câu học sinh sai nhiều','stats',P)}
+ ${mi('merge','Gộp bài kiểm tra',S.exams.length>1?'Đưa đáp án (và bài đã chấm) của bài khác vào bài này, chấm chung mọi mã đề':'Cần ít nhất 2 bài kiểm tra','merge',P)}
  ${mi('class','Chọn lớp học',cl.length?'Lớp '+cl.map(c=>c.name).join(', ')+' · '+cl.reduce((a,c)=>a+c.students.length,0)+' học sinh':'Chưa gắn lớp · có thể chọn nhiều lớp','pickClass',P)}
  </div>
  <button class="btn danger" id="exDel2">${ICON.trash} Xóa bài kiểm tra này</button>`,after(){$('#exDel2').onclick=()=>deleteExam(e);}};
+};
+
+/* ---------- Gộp bài kiểm tra ---------- */
+// Lý do không gộp được (số câu từng phần khác nhau thì cách tính điểm khác nhau, không chấm chung được)
+const mergeBlock=(d,o)=>{if(d.n1!==o.n1||d.n2!==o.n2||d.n3!==o.n3)return`Số câu khác (${o.n1}; ${o.n2}; ${o.n3} so với ${d.n1}; ${d.n2}; ${d.n3})`;
+ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),cf=Object.keys(o.keys).filter(m=>d.keys[m]&&!same(d.keys[m].p1,o.keys[m].p1)+!same(d.keys[m].p2,o.keys[m].p2)+!same(d.keys[m].p3,o.keys[m].p3));
+ if(cf.length)return`Trùng mã đề ${cf.join(', ')} nhưng đáp án khác nhau`;return'';};
+const scoreDiff=(d,o)=>['p1pt','p3pt','scale10'].some(k=>(d[k]??null)!==(o[k]??null))||JSON.stringify(d.p2pts||null)!==JSON.stringify(o.p2pts||null);
+async function doMerge(d,o,delSrc){
+ const add=[],skip=[];for(const m of Object.keys(o.keys)){if(d.keys[m])skip.push(m);else{d.keys[m]=fitKey(d,o.keys[m]);add.push(m);}}
+ if(Object.keys(d.keys).some(m=>m.length>3))d.madeLen=4;
+ d.classIds=[...new Set([...exClsIds(d),...exClsIds(o)])];
+ const rs=await DB.byExam(o.id);for(const r of rs){r.examId=d.id;await DB.put('results',r);}
+ await DB.put('exams',d);
+ if(delSrc)await DB.del('exams',o.id);else{o.mergedInto=d.id;await DB.put('exams',o);}
+ await loadAll();await regradeAll(exById(d.id));return{add,skip,moved:rs.length};}
+V.merge=async(p)=>{
+ const d=exById(p.id);if(!d)return{title:'Không tìm thấy',html:'<div class="empty">Bài kiểm tra đã bị xóa.</div>'};
+ const others=S.exams.filter(o=>o.id!==d.id),cnt={};for(const o of others)cnt[o.id]=(await DB.byExam(o.id)).length;
+ const ok=others.filter(o=>!mergeBlock(d,o)),bad=others.filter(o=>mergeBlock(d,o));
+ const row=(o,why)=>`<button class="mi" ${why?'disabled style="opacity:.55"':`data-mg="${esc(o.id)}"`}><span class="ic">${ICON.merge}</span><span class="tx"><b>${esc(o.name)}</b><span>${Object.keys(o.keys).length?Object.keys(o.keys).length+' mã đề: '+Object.keys(o.keys).sort().join(', '):'chưa có đáp án'} · ${cnt[o.id]} bài đã chấm${why?' · <b style="color:var(--err,#b3261e)">'+esc(why)+'</b>':''}</span></span>${why?'':`<span class="chev">${ICON.chev}</span>`}</button>`;
+ return{title:'Gộp vào · '+d.name,html:`
+ <div class="note">Chọn bài kiểm tra muốn gộp vào <b>${esc(d.name)}</b> (hiện có ${Object.keys(d.keys).length} mã đề${Object.keys(d.keys).length?': '+Object.keys(d.keys).sort().join(', '):''}). Đáp án các mã đề và những bài đã chấm của bài kia sẽ chuyển sang đây; sau đó chỉ cần mở bài này để chấm mọi mã đề.</div>
+ ${ok.length?`<div class="menu">${ok.map(o=>row(o,'')).join('')}</div>`:'<div class="empty"><b>Không có bài nào gộp được</b><span>Chỉ gộp được các bài có cùng số câu Phần I, II, III.</span></div>'}
+ ${bad.length?`<h3 style="margin-top:18px">Không gộp được</h3><div class="menu">${bad.map(o=>row(o,mergeBlock(d,o))).join('')}</div>`:''}`,
+ after(){document.querySelectorAll('[data-mg]').forEach(b=>b.onclick=()=>{const o=exById(b.dataset.mg)||exById(+b.dataset.mg);if(!o)return;
+  const ms=Object.keys(o.keys).sort(),dup=ms.filter(m=>d.keys[m]),nr=cnt[o.id];
+  modal(`<h2>Gộp "${esc(o.name)}" vào "${esc(d.name)}"?</h2>
+  <div class="note">• Thêm ${ms.length-dup.length} mã đề${ms.length-dup.length?': '+ms.filter(m=>!d.keys[m]).join(', '):''}${dup.length?` (bỏ qua ${dup.join(', ')} vì đã có, đáp án giống nhau)`:''}.<br>
+  • Chuyển ${nr} bài đã chấm sang bài này và chấm lại theo đáp án chung.<br>
+  • Gộp danh sách lớp của hai bài.${scoreDiff(d,o)?`<br>• <b>Thang điểm hai bài khác nhau</b>: dùng thang điểm của "${esc(d.name)}".`:''}</div>
+  <label class="chk" style="display:flex;gap:10px;align-items:center;margin:12px 0"><input type="checkbox" id="mgDel" checked> Xóa bài "${esc(o.name)}" sau khi gộp</label>
+  <div class="row" style="justify-content:flex-end"><button class="btn" data-m="no">Hủy</button><button class="btn pri" data-m="ok">${ICON.merge} Gộp</button></div>`,
+  (a,m)=>{if(a!=='ok')return;const del=m.querySelector('#mgDel').checked;
+   return doMerge(d,o,del).then(r=>{S.stack=[{v:'home',p:{}},{v:'exams',p:{}},{v:'exam',p:{id:d.id}}];render();
+    toast(`Đã gộp: thêm ${r.add.length} mã đề${r.add.length?' ('+r.add.join(', ')+')':''}${r.moved?`, chuyển ${r.moved} bài đã chấm`:''}. Bài này nay có ${Object.keys(exById(d.id).keys).length} mã đề.`,6000);});});});}};
 };
 
 /* ---------- Đáp án ---------- */
