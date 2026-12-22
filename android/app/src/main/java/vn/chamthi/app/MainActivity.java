@@ -174,6 +174,40 @@ public class MainActivity extends Activity {
         if (!hasCamera()) requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAM_PERM);
         web.loadUrl(START_URL);
         checkUpdates();
+        takeIntent(getIntent());
+    }
+
+    // Tệp sao lưu mở từ Zalo, Tải xuống… ("Mở bằng TKMark" hoặc "Chia sẻ" sang TKMark)
+    private String openedName = null; private byte[] openedBytes = null;
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (takeIntent(intent)) web.evaluateJavascript("window.__tkOpened&&window.__tkOpened()", null);
+    }
+
+    private boolean takeIntent(Intent it) {
+        if (it == null) return false;
+        Uri u = null;
+        if (Intent.ACTION_VIEW.equals(it.getAction())) u = it.getData();
+        else if (Intent.ACTION_SEND.equals(it.getAction())) u = it.getParcelableExtra(Intent.EXTRA_STREAM);
+        if (u == null) return false;
+        String name = "tep.json";
+        try (android.database.Cursor c = getContentResolver().query(u, new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst()) { String n = c.getString(0); if (n != null) name = n; }
+        } catch (Exception ignored) { }
+        try (InputStream in = getContentResolver().openInputStream(u)) {
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            byte[] buf = new byte[65536]; int n; long tot = 0;
+            while ((n = in.read(buf)) > 0) { bo.write(buf, 0, n); tot += n; if (tot > 150L * 1024 * 1024) throw new Exception("big"); }
+            openedName = name; openedBytes = bo.toByteArray();
+            it.setAction(null);
+            return true;
+        } catch (Exception e) {
+            Toast.makeText(this, "big".equals(e.getMessage()) ? "Tệp quá lớn. Hãy dùng mục Chuyển dữ liệu giữa các máy." : "Không đọc được tệp", Toast.LENGTH_LONG).show();
+            return false;
+        }
     }
 
     private File updatedFile() { return new File(new File(getFilesDir(), "web"), "index.html"); }
@@ -327,6 +361,15 @@ public class MainActivity extends Activity {
     }
 
     private class Bridge {
+        /** Trả về tệp vừa mở bằng TKMark: "tên\nbase64", rỗng nếu không có. Gọi một lần là xóa. */
+        @JavascriptInterface
+        public String takeOpenedFile() {
+            if (openedBytes == null) return "";
+            String r = openedName + "\n" + Base64.encodeToString(openedBytes, Base64.NO_WRAP);
+            openedBytes = null; openedName = null;
+            return r;
+        }
+
         @JavascriptInterface
         public void driveToken(boolean interactive) { runOnUiThread(() -> driveAuth(interactive)); }
 
