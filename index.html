@@ -3349,6 +3349,7 @@ V.shuffle=async()=>{
   <ul style="margin:6px 0 0 18px;padding:0"><li>chữ cái phương án được <u>gạch chân</u> hoặc tô đỏ (ý đúng của câu Đúng/Sai cũng vậy);</li><li>bảng đáp án ở cuối đề (A/B/C/D, Đ/S, D/S, ĐĐSS, "Đúng/Sai"…);</li><li>dòng "Đáp án: …" ngay dưới câu.</li></ul>
   Thiếu đáp án câu nào thì nhập tay ở bước sau.</div>
   <label class="btn pri" for="fDe" id="xdPick" style="min-height:58px;font-size:18px">${ICON.list} Chọn file đề</label></div>
+ ${(await xdHistList()).length?`<div class="menu">${mi('list','Đề đã xáo',(await xdHistList()).length+' lần xáo đã lưu · tải lại đề, đáp án, tạo bài chấm','xdhist',{})}</div>`:''}
  <div class="note">Đề Word giữ nguyên chữ, công thức, hình ảnh và sửa tiếp được. Đề PDF được cắt thành ảnh từng câu nên công thức, hình vẽ giữ đúng như bản in, nhưng không sửa chữ được.</div>`,
   after(){$('#xdPick').onclick=()=>pickFile('fDe',f=>xdLoad(f[0]));}};
  const X=XDS.X,cnt=xdCounts(),subj=xdSubject();
@@ -3459,11 +3460,12 @@ async function xdEnsure(subj){const sig=xdSig();if(XDS.done&&XDS.done.sig===sig)
   zip.file('Dap_an.xlsx',XLSX.write(wb,{type:'array',bookType:'xlsx'}));
   const nm=subj.name||XDS.name;
   XDS.done={sig,codes,rows:kr.rows,map:kr.map,tpl,title,all,zip,zipBlob:null,allName:asciiName((codes.length>1?'De_tong_hop_':'De_')+nm)+'.docx',zipName:asciiName('Xao_de_'+nm)+'.zip'};
+  xdSaveHist(XDS.done,nm).catch(e=>console.warn('lưu đề đã xáo',e));
   const miss=X.parts.filter(P=>P.kind<4).reduce((s,P)=>s+P.qs.filter(q=>!q.key).length,0);
   const pg=[...new Set(est.map(e=>e?e.pages:0))];const odd=pages.filter(p=>p%2===1).length,uns=est.filter(e=>!e||!e.sure).length;
   const pgTxt=codes.length<2||!est.some(Boolean)?'':
    odd?` Mỗi đề khoảng ${pg.join(' hoặc ')} trang: đã thêm 1 trang trắng sau ${odd===codes.length?'mỗi đề':odd+' đề có số trang lẻ'} để in 2 mặt không dính đề.`:` Mỗi đề ${pg.join(' hoặc ')} trang (chẵn) nên không cần trang trắng.`;
-  out.innerHTML=`<div class="okbox">Đã tạo ${codes.length} mã đề: <b>${codes.join(', ')}</b>.${pgTxt}</div>${miss?`<div class="warnbox">Còn ${miss} câu chưa có đáp án nên bảng đáp án để trống các câu đó.</div>`:''}`;
+  out.innerHTML=`<div class="okbox">Đã tạo ${codes.length} mã đề: <b>${codes.join(', ')}</b>.${pgTxt} App đã lưu lần xáo này vào mục <b>Đề đã xáo</b>.</div>${miss?`<div class="warnbox">Còn ${miss} câu chưa có đáp án nên bảng đáp án để trống các câu đó.</div>`:''}`;
   return XDS.done;
  }catch(err){out.innerHTML=`<div class="warnbox">Không tạo được đề: ${esc(err.message)}</div>`;console.error(err);return null;}}
 // Điểm mỗi câu Phần I ghi trong phần đáp án của đề (vd "Mỗi câu trả lời đúng thí sinh được 0,3 điểm"); không ghi thì 0,25
@@ -3471,6 +3473,30 @@ function xdP1pt(){const X=XDS&&XDS.X;if(!X)return 0.25;let part=0;
  for(const b of X.keyBlocks||[]){const t=nfc(String(b.text||'')).replace(/\s+/g,' ');const pm=t.match(/PH[ẦA]N\s+([IVX]+)\b/i);if(pm)part=pm[1].toUpperCase();
   if(part!=='I')continue;const m=t.match(/m[ỗo]i\s+c[âa]u[^()]{0,60}?(\d+(?:[.,]\d+)?)\s*đi[ểe]m/i);if(m){const v=+m[1].replace(',','.');if(v>0&&v<=2)return v;}}
  return 0.25;}
+/* ---------- Đề đã xáo: lưu lại để tải lại, tạo bài chấm bất cứ lúc nào ---------- */
+async function xdSaveHist(d,nm){if(d.saved)return;d.saved=true;
+ if(!d.zipBlob)d.zipBlob=await d.zip.generateAsync({type:'blob',compression:'DEFLATE'});
+ const sub=xdSubject().sub,h={k:'xdh:'+Date.now(),name:xdExamName().slice(0,80),src:XDS.name,time:Date.now(),codes:d.codes,tpl:d.tpl,allName:d.allName,zipName:d.zipName,zip:d.zipBlob,rows:d.rows,map:d.map,p1pt:xdP1pt(),p3pt:sub==='toan'?0.5:0.25,sub};
+ await DB.put('meta',h);const all=(await DB.all('meta')).filter(m=>String(m.k).startsWith('xdh:')).sort((a,b)=>b.time-a.time);
+ for(const o of all.slice(40))await DB.del('meta',o.k);}// giữ 40 lần xáo gần nhất
+async function xdHistList(){return(await DB.all('meta')).filter(m=>String(m.k).startsWith('xdh:')).sort((a,b)=>b.time-a.time);}
+async function xdHistAll(h){const z=await JSZip.loadAsync(h.zip),f=z.file('Tat_ca_ma_de.docx')||z.file(`De_${h.codes[0]}.docx`);return f.async('blob');}
+function xdHistExam(h){const sheets=[{rows:h.rows}];const I=inspectKeyFile(sheets);const[n1,n2,n3]=I.counts;
+ const ml=String(h.codes[0]).length,keys=attachSrc(parseKeySheets0({n1,n2,n3,madeLen:ml},sheets),h.map?[{rows:h.map}]:[]);let miss=0;for(const m in keys){const k=keys[m];miss+=k.p1.filter(x=>!x).length+k.p2.flat().filter(x=>x==null).length+k.p3.filter(x=>!x).length;}
+ go('examForm',{pre:{file:h.src,name:h.name,tpl:h.tpl||(h.sub||'tong'),n1,n2,n3,madeLen:ml,p1pt:h.p1pt||0.25,p3pt:h.p3pt||0.25,keys,made:Object.keys(keys).sort(),miss}});}
+V.xdhist=async()=>{const L=await xdHistList();
+ const kb=b=>b&&b.size?(b.size>1048576?(b.size/1048576).toFixed(1)+' MB':Math.round(b.size/1024)+' KB'):'';
+ return{title:'Đề đã xáo',html:L.length?`<div class="note">App tự lưu ${L.length>1?L.length+' lần':'lần'} xáo đề gần nhất (tối đa 40) trên máy này. Tải lại file đề, file đáp án hoặc tạo bài kiểm tra để chấm bất cứ lúc nào.</div>
+ ${L.map(h=>`<div class="card"><h3 style="margin-bottom:4px">${esc(h.name)}</h3><div class="meta">${new Date(h.time).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit',year:'numeric'})} · ${h.codes.length} mã đề: ${esc(h.codes.join(', '))} · ${kb(h.zip)}<br>Đề gốc: ${esc(h.src||'')}</div>
+  <div class="row" style="flex-wrap:wrap;margin-top:10px"><button class="btn pri grow" data-xh="all" data-k="${esc(h.k)}">${ICON.exp} Đề tổng hợp (Word)</button><button class="btn grow" data-xh="zip" data-k="${esc(h.k)}">${ICON.exp} Từng mã + đáp án (.zip)</button></div>
+  <div class="row" style="flex-wrap:wrap;margin-top:8px"><button class="btn grow" data-xh="exam" data-k="${esc(h.k)}">${ICON.list} Tạo bài kiểm tra để chấm</button><button class="btn" data-xh="del" data-k="${esc(h.k)}" style="color:var(--err,#b3261e)">Xóa</button></div></div>`).join('')}`
+ :'<div class="empty"><b>Chưa có đề nào được lưu</b><span>Mỗi lần xáo đề xong, app tự lưu lại ở đây.</span></div>',
+ after(){document.querySelectorAll('[data-xh]').forEach(b=>b.onclick=async()=>{const h=(await xdHistList()).find(x=>x.k===b.dataset.k);if(!h)return;const a=b.dataset.xh;
+  if(a==='all')saveFile(h.allName,await xdHistAll(h));
+  if(a==='zip')saveFile(h.zipName,h.zip);
+  if(a==='exam')xdHistExam(h);
+  if(a==='del')confirmBox('Xóa đề đã xáo này?','Chỉ xóa bản lưu trong app; file đã tải về máy và bài kiểm tra đã tạo vẫn giữ nguyên.','Xóa',async()=>{await DB.del('meta',h.k);render();});});}};};
+
 function xdToExam(){const d=XDS&&XDS.done;if(!d)return;const sheets=[{rows:d.rows}];const I=inspectKeyFile(sheets);const[n1,n2,n3]=I.counts;
  const ml=String(d.codes[0]).length,keys=attachSrc(parseKeySheets0({n1,n2,n3,madeLen:ml},sheets),d.map?[{rows:d.map}]:[]);let miss=0;for(const m in keys){const k=keys[m];miss+=k.p1.filter(x=>!x).length+k.p2.flat().filter(x=>x==null).length+k.p3.filter(x=>!x).length;}
  const sub=xdSubject().sub;go('examForm',{pre:{file:XDS.name,name:xdExamName().slice(0,80),tpl:d.tpl||(sub||'tong'),n1,n2,n3,madeLen:ml,p1pt:xdP1pt(),p3pt:sub==='toan'?0.5:0.25,keys,made:Object.keys(keys).sort(),miss}});}
