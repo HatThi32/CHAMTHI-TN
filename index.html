@@ -2891,6 +2891,7 @@ async function xdBuildDocx(D,X,code,opt,sheet){
    for(const n of q.tail)if(!emptyP(n)&&!xdIsNameLine(n))add(stdP(D.doc,n,{}));}}
  addXml(wp(wr('------------------------ HẾT ------------------------',{b:true}),{jc:'center',before:240}));
  addXml(wp(wr('- Thí sinh không được sử dụng tài liệu;  - Cán bộ coi thi không giải thích gì thêm.',{i:true,sz:22}),{jc:'center',before:60}));
+ if(opt.bl>0)addXml(xdBlXml(opt.bl));
  addXml(`<w:sectPr><w:footerReference w:type="default" r:id="rIdXdFtr"/><w:pgSz w:w="${STD.pw}" w:h="${STD.ph}"/><w:pgMar w:top="${STD.mt}" w:right="${STD.mr}" w:bottom="${STD.mb}" w:left="${STD.ml}" w:header="425" w:footer="425" w:gutter="0"/><w:cols w:space="720"/></w:sectPr>`);
  const zip=new JSZip();
  for(const name of Object.keys(D.zip.files)){const f=D.zip.files[name];if(f.dir)continue;zip.file(name,await f.async('uint8array'));}
@@ -3134,6 +3135,7 @@ async function xdBuildPdfDocx(X,code,opt,sheet,meta={}){
     else for(const r of q.rows)await imgP(sliceCanvas(r.sl,B));}}}
  body.push(wp(wr('------------------------ HẾT ------------------------',{b:true}),{jc:'center',before:240}));
  body.push(wp(wr('- Thí sinh không được sử dụng tài liệu;  - Cán bộ coi thi không giải thích gì thêm.',{i:true,sz:22}),{jc:'center',before:60}));
+ if(opt.bl>0)body.push(xdBlXml(opt.bl));
  let xml=body.join('');
  if(sheet){imgs.push(sheet.png);const k=imgs.length;xml=xml.replace('@@SHEET@@',`<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${sheet.w}" cy="${sheet.h}"/><wp:docPr id="${k}" name="phieu"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${k}" name="phieu.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rImg${k}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${sheet.w}" cy="${sheet.h}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`);}
  const docXml=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="${WNS}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>${xml}<w:sectPr><w:footerReference w:type="default" r:id="rIdXdFtr"/><w:pgSz w:w="${STD.pw}" w:h="${STD.ph}"/><w:pgMar w:top="${STD.mt}" w:right="${STD.mr}" w:bottom="${STD.mb}" w:left="${STD.ml}" w:header="425" w:footer="425" w:gutter="0"/></w:sectPr></w:body></w:document>`;
@@ -3247,7 +3249,7 @@ let page=1,used=0,cap=cap1,secStart=1;const newPage=()=>{page++;used=0;cap=capN;
  // pages: số trang in ra (cả trang phiếu riêng nếu có); main: số trang phần đề (dòng "Đề có … trang")
  // sai số tích lũy theo số trang (đo đối chiếu với LibreOffice: tới ~0,15 trang với đề 5 trang) → chỉ "chắc chắn" khi trang cuối không sát hai đầu
  const m=Math.max(lineFrac*2.5,0.04+0.03*page);
- return{pages:page,main:page-secStart+1,fill,sure:fill>m&&fill<1-m};}
+ return{pages:page,main:page-secStart+1,fill,sure:fill>m&&fill<1-m,cap,capN};}
 
 // pages: số trang mỗi đề (giáo viên chọn). Đề có số trang lẻ → chèn 1 trang trắng THẬT (thấy được khi soạn thảo, in bằng app nào cũng có)
 // sau mỗi đề, để khi in 2 mặt cả file gộp, đề sau không in vào mặt sau tờ cuối của đề trước.
@@ -3373,6 +3375,11 @@ V.shuffle=async()=>{
   <label class="row ck"><input type="checkbox" id="xdQs" checked><span>Đảo thứ tự câu trong từng phần</span></label>
   <label class="row ck"><input type="checkbox" id="xdOpts" checked><span>Đảo phương án A, B, C, D <span class="note">(câu có "Cả A và B…", "Tất cả…" tự giữ nguyên)</span></span></label>
   <label class="row ck"><input type="checkbox" id="xdStms" ${XDS.ext==='pdf'?'disabled':'checked'}><span>Đảo ý a, b, c, d của câu Đúng/Sai ${XDS.ext==='pdf'?'<span class="note">(đề PDF giữ nguyên thứ tự ý)</span>':''}</span></label></div>
+ <div class="card"><div class="lbl">Phần bài làm tự luận</div>
+  <label class="row ck"><input type="checkbox" id="xdBl" ${X.parts.some(P=>P.kind===4&&P.qs.length)?'checked':''}><span>Chèn mục <b>BÀI LÀM:</b> và các dòng kẻ chấm sau chữ "HẾT" để học sinh viết phần tự luận ${X.parts.some(P=>P.kind===4&&P.qs.length)?'<span class="note">(đề này có phần tự luận)</span>':''}</span></label>
+  <label class="row ck"><input type="radio" name="xdBlM" id="xdBlAuto" ${xdBlMode()==='auto'?'checked':''}><span><b>Tự động:</b> kẻ dòng từ chỗ kết thúc đề đến <b>hết trang chẵn</b> <span class="note">(đề lẻ trang thì thêm trọn trang sau, khỏi trang trắng khi in hai mặt)</span></span></label>
+  <label class="row ck" style="align-items:center"><input type="radio" name="xdBlM" id="xdBlFix" ${xdBlMode()==='fix'?'checked':''}><span>Số dòng cố định:</span><input class="in" id="xdBlN" type="number" min="1" max="120" value="${xdBlLines()}" inputmode="numeric" style="width:90px;margin-left:8px" aria-label="Số dòng kẻ chấm"></label>
+  <div class="note">Khoảng 35 dòng là một trang A4. App nhớ lựa chọn cho các lần xáo sau.</div></div>
  <div class="card"><div class="lbl">Tên trường, tổ in ở góc trái đầu đề</div>
   <textarea class="in" id="xdLeft" rows="2" aria-label="Tên trường và tổ, mỗi dòng một mục">${esc(xdLeftLines().join('\n'))}</textarea>
   <div class="note">Mỗi dòng một mục, app nhớ cho các lần xáo sau. Xoá trống thì dùng thông tin có trong đề gốc.</div></div>
@@ -3401,12 +3408,35 @@ V.shuffle=async()=>{
   $('#xdExam').onclick=()=>run(()=>xdToExam());
   $('#xdZip').onclick=()=>run(async d=>{if(!d.zipBlob)d.zipBlob=await d.zip.generateAsync({type:'blob',compression:'DEFLATE'});XDS.lastZip=d.zipBlob;saveFile(d.zipName,d.zipBlob);});}};
 };
-function xdSig(){const X=XDS.X;return JSON.stringify([$('#xdN').value,$('#xdStart').value,$('#xdRand').checked,$('#xdQs').checked,$('#xdOpts').checked,$('#xdStms').checked,$('#xdTpl').value,xdLeftLines(),X.parts.map(P=>P.qs.map(q=>q.key))]);}
+// Phần bài làm tự luận: số dòng kẻ chấm (0 = không chèn), nhớ lựa chọn số dòng
+function xdBlLines(){try{return +localStorage.getItem('xd_bl_n')||32;}catch(e){return 32;}}
+function xdBlMode(){try{return localStorage.getItem('xd_bl_m')||'auto';}catch(e){return'auto';}}
+// 0: không chèn · -1: tự động đến hết trang chẵn · n: số dòng cố định
+function xdBlOpt(){const c=$('#xdBl');if(!c||!c.checked)return 0;const auto=!$('#xdBlFix')||!$('#xdBlFix').checked;try{localStorage.setItem('xd_bl_m',auto?'auto':'fix');}catch(e){}
+ if(auto)return -1;const n=Math.max(1,Math.min(120,Math.round(+$('#xdBlN').value||32)));try{localStorage.setItem('xd_bl_n',String(n));}catch(e){}return n;}
+// số dòng kẻ chấm để lấp từ cuối đề tới hết trang chẵn, theo bố cục ước lượng (chừa vài dòng phòng sai số để không tràn sang trang mới)
+const XD_BL_LH=400/15,XD_BL_HEAD=46;
+function xdBlAuto(est){if(!est||!est.cap)return 24;const safe=2+Math.min(3,est.pages);// sai số ước lượng tích lũy theo số trang
+ let room=Math.floor((est.cap*(1-est.fill)-XD_BL_HEAD)/XD_BL_LH)-safe,pg=est.pages;
+ const full=Math.floor(est.capN/XD_BL_LH)-2,first=Math.floor((est.capN-XD_BL_HEAD)/XD_BL_LH)-2;// trang mới: bố cục chắc chắn hơn
+ if(room<3){room=0;pg++;}// trang cuối gần kín: phần bài làm sang trang sau
+ let n=room;if(pg%2){n+=room?full:first;}else if(!room){n+=first;}
+ return Math.max(3,n);}
+async function xdAppendBl(blob,n,linesOnly){const z=await JSZip.loadAsync(blob);let x=await z.file('word/document.xml').async('string');const i=x.lastIndexOf('<w:sectPr');
+ const add=linesOnly?xdBlXml(n).replace(/^<w:p>[\s\S]*?BÀI LÀM:[\s\S]*?<\/w:p>/,''):xdBlXml(n);
+ x=i>=0?x.slice(0,i)+add+x.slice(i):x.replace('</w:body>',add+'</w:body>');z.file('word/document.xml',x);
+ return z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});}
+// "BÀI LÀM:" + n dòng kẻ chấm kín bề ngang trang (tab phải có dấu chấm dẫn – giáo viên sửa số dòng trong Word dễ dàng)
+function xdBlXml(n){if(!n)return'';const rp='<w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="26"/></w:rPr>';
+ let x=`<w:p><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="120"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:b/><w:sz w:val="26"/></w:rPr><w:t>BÀI LÀM:</w:t></w:r></w:p>`;
+ const line=`<w:p><w:pPr><w:tabs><w:tab w:val="right" w:leader="dot" w:pos="${STD.tw-20}"/></w:tabs><w:spacing w:before="0" w:after="0" w:line="400" w:lineRule="exact"/></w:pPr><w:r>${rp}<w:tab/></w:r></w:p>`;
+ for(let i=0;i<n;i++)x+=line;return x;}
+function xdSig(){const X=XDS.X;return JSON.stringify([$('#xdN').value,$('#xdStart').value,$('#xdRand').checked,$('#xdQs').checked,$('#xdOpts').checked,$('#xdStms').checked,$('#xdTpl').value,xdLeftLines(),xdBlOpt(),X.parts.map(P=>P.qs.map(q=>q.key))]);}
 async function xdEnsure(subj){const sig=xdSig();if(XDS.done&&XDS.done.sig===sig)return XDS.done;
  const X=XDS.X,n=Math.max(1,Math.min(30,+$('#xdN').value||4));const start=Math.max(1,+$('#xdStart').value||101);
  const codes=[];if($('#xdRand').checked){const used=new Set();while(codes.length<n){const c=101+Math.floor(Math.random()*898);if(!used.has(c)){used.add(c);codes.push(String(c));}}codes.sort();}
  else for(let i=0;i<n;i++)codes.push(String(start+i).padStart(3,'0'));
- const opt={qs:$('#xdQs').checked,opts:$('#xdOpts').checked,stms:$('#xdStms').checked&&!X.pdf};
+ const opt={qs:$('#xdQs').checked,opts:$('#xdOpts').checked,stms:$('#xdStms').checked&&!X.pdf,bl:xdBlOpt()};
  const tpl=$('#xdTpl').value;const out=$('#xdOut');const say=t=>{out.innerHTML=`<div class="note">${t}</div>`;};
  try{const mkSheet=async code=>{if(!tpl)return null;const F=lay(tpl).F,half=smallF(F),wEmu=STD.tw*635,hEmu=Math.round(wEmu*F.H/F.W);return{png:await xdSheetPng(tpl,code,subj.name),w:wEmu,h:hEmu,half};};
   const zip=new JSZip(),plans=[],blobs=[],est=[];
@@ -3414,7 +3444,12 @@ async function xdEnsure(subj){const sig=xdSig();if(XDS.done&&XDS.done.sig===sig)
    const sheet=await mkSheet(codes[i]);
    const r=X.pdf?await xdBuildPdfDocx(X,codes[i],opt,sheet,{subj:subj.name}):await xdBuildDocx(XDS.D,X,codes[i],opt,sheet);plans.push(r.plan);blobs.push(r.blob);zip.file(`De_${codes[i]}.docx`,r.blob);
    // đếm số trang để tự thêm trang trắng (đề 3, 5… trang) trong file tổng hợp
-   let e=null;try{e=await xdEstimatePages(r.blob);}catch(err){console.warn('ước lượng trang',err);}est.push(e);}
+   let e=null;try{e=await xdEstimatePages(r.blob);}catch(err){console.warn('ước lượng trang',err);}
+   if(opt.bl===-1){try{const pg0=e?e.pages:0;let n=xdBlAuto(e);r.blob=await xdAppendBl(r.blob,n);e=await xdEstimatePages(r.blob);
+     // đo lại một lần: trang chẵn cuối còn trống nhiều thì kẻ thêm cho kín (chừa 2 dòng phòng sai số)
+     if(e&&e.cap&&e.pages%2===0){const more=Math.floor(e.cap*(1-e.fill)/XD_BL_LH)-2;if(more>0){r.blob=await xdAppendBl(r.blob,more,true);e=await xdEstimatePages(r.blob);}}
+     blobs[blobs.length-1]=r.blob;zip.file(`De_${codes[i]}.docx`,r.blob);}catch(err){console.warn('chèn dòng kẻ',err);}}
+   est.push(e);}
   say('Đang gộp các mã đề vào một file Word…');
   const pages=est.map(e=>e?e.pages:0),mains=est.map(e=>e&&e.sure?e.main:0);
   const all=codes.length>1?await xdMergeDocx(blobs,{pages,mains,unsure:est.map(e=>!e||!e.sure),guess:est.map(e=>e?e.main:0)}):blobs[0];zip.file('Tat_ca_ma_de.docx',all);
