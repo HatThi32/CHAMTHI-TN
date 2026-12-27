@@ -1197,12 +1197,34 @@ function warpGray(g,w,h,H,K,F){const W=Math.round(F.W*K),HH=Math.round(F.H*K),ou
   for(let u=0;u<W;u++,nx+=sx,ny+=sy,dd+=sd,o++){const px=nx/dd-0.5,py=ny/dd-0.5;if(px<0||py<0||px>=w1||py>=h1){out[o]=255;continue;}
    const x0=px|0,y0=py|0,fx=px-x0,fy=py-y0,i0=y0*w+x0,a=g[i0],b=g[i0+1],c=g[i0+w],e=g[i0+w+1];out[o]=(a+(b-a)*fx)+((c+(e-c)*fx)-(a+(b-a)*fx))*fy;}}
  return{g:out,W,H:HH,K};}
-function warpRGB(d,w,h,H,K,F){const W=Math.round(F.W*K),HH=Math.round(F.H*K),c=document.createElement('canvas');c.width=W;c.height=HH;const ctx=c.getContext('2d');const id=ctx.createImageData(W,HH),o=id.data,k=1/K,w1=w-1,h1=h-1,w4=w*4;
+function warpPix(d,w,h,H,K,W,HH){const o=new Uint8ClampedArray(W*HH*4),k=1/K,w1=w-1,h1=h-1,w4=w*4;
  for(let v=0;v<HH;v++){const y=(v+0.5)*k,x=0.5*k;let nx=H[0]*x+H[1]*y+H[2],ny=H[3]*x+H[4]*y+H[5],dd=H[6]*x+H[7]*y+H[8];const sx=H[0]*k,sy=H[3]*k,sd=H[6]*k;let q=v*W*4;
   for(let u=0;u<W;u++,nx+=sx,ny+=sy,dd+=sd,q+=4){const px=nx/dd-0.5,py=ny/dd-0.5;o[q+3]=255;if(px<0||py<0||px>=w1||py>=h1){o[q]=o[q+1]=o[q+2]=255;continue;}
    const x0=px|0,y0=py|0,fx=px-x0,fy=py-y0,i00=(y0*w+x0)*4,i10=i00+4,i01=i00+w4,i11=i01+4,a=(1-fx)*(1-fy),b=fx*(1-fy),cc=(1-fx)*fy,e=fx*fy;
    o[q]=d[i00]*a+d[i10]*b+d[i01]*cc+d[i11]*e;o[q+1]=d[i00+1]*a+d[i10+1]*b+d[i01+1]*cc+d[i11+1]*e;o[q+2]=d[i00+2]*a+d[i10+2]*b+d[i01+2]*cc+d[i11+2]*e;}}
- ctx.putImageData(id,0,0);return c;}
+ return o;}
+function warpRGB(d,w,h,H,K,F){const W=Math.round(F.W*K),HH=Math.round(F.H*K),c=document.createElement('canvas');c.width=W;c.height=HH;c.getContext('2d').putImageData(new ImageData(warpPix(d,w,h,H,K,W,HH),W,HH),0,0);return c;}
+/* Dựng và nén ảnh bài làm ở LUỒNG PHỤ: việc này nặng nhất sau khi chấm (trên điện thoại yếu hơn 1 giây).
+   Trước đây chạy ở luồng chính nên điểm hiện trễ và camera đứng, phiếu kế tiếp bị bỏ lỡ. Máy không hỗ trợ thì tự làm theo cách cũ. */
+const PHOTO={w:null,ok:null,seq:0,jobs:new Map(),
+ async init(){if(this.ok!==null)return;this.ok=false;if(typeof OffscreenCanvas==='undefined'||typeof Worker==='undefined')return;
+  try{const src=warpPix.toString()+`;onmessage=async e=>{const m=e.data;try{const c=new OffscreenCanvas(m.W,m.HH);c.getContext('2d').putImageData(new ImageData(warpPix(m.D,m.w,m.h,m.H,m.K,m.W,m.HH),m.W,m.HH),0,0);
+    const r=m.cr,k=new OffscreenCanvas(1100,Math.round(1100*r[3]/r[2]));k.getContext('2d').drawImage(c,r[0]*m.K,r[1]*m.K,r[2]*m.K,r[3]*m.K,0,0,k.width,k.height);
+    const blob=await c.convertToBlob({type:'image/jpeg',quality:.8}),crop=await k.convertToBlob({type:'image/jpeg',quality:.75});if(!blob||blob.type!=='image/jpeg')throw new Error('jpeg');postMessage({id:m.id,blob,crop});
+   }catch(x){postMessage({id:m.id,err:String(x&&x.message||x),D:m.D},[m.D.buffer]);}}`;
+   const u=URL.createObjectURL(new Blob([src],{type:'text/javascript'}));this.w=new Worker(u);
+   this.w.onmessage=e=>{const j=this.jobs.get(e.data.id);if(j){this.jobs.delete(e.data.id);j(e.data);}};
+   this.w.onerror=()=>{this.ok=false;for(const j of this.jobs.values())j({err:'worker'});this.jobs.clear();};
+   // chạy thử một ảnh nhỏ, chắc chắn chạy được mới dùng
+   const t=await this.run({D:new Uint8ClampedArray(16*16*4).fill(200),w:16,h:16,H:[1,0,0,0,1,0,0,0,1],K:1,W:12,HH:12,cr:[1,1,8,4]});this.ok=!t.err;
+  }catch(x){this.ok=false;}},
+ run(m){return new Promise(res=>{m.id=++this.seq;const t=setTimeout(()=>{if(this.jobs.delete(m.id))res({err:'timeout'});},30000);this.jobs.set(m.id,r=>{clearTimeout(t);res(r);});this.w.postMessage(m,[m.D.buffer]);});},
+ async make(A){const F=lay(A.lk).F,cr=F.crop,raw=A.raw,K=6;
+  if(this.ok&&raw.D.byteLength){const r=await this.run({D:raw.D,w:raw.w,h:raw.h,H:raw.H,K,W:Math.round(F.W*K),HH:Math.round(F.H*K),cr});
+   if(!r.err)return{blob:r.blob,crop:await new Promise((ok,no)=>{const f=new FileReader();f.onload=()=>ok(f.result);f.onerror=no;f.readAsDataURL(r.crop);})};
+   if(!r.D)throw new Error('không dựng được ảnh bài làm');raw.D=r.D;}
+  const disp=A.disp,blob=await canvasBlob(disp,'image/jpeg',0.8),crop=document.createElement('canvas');crop.width=1100;crop.height=Math.round(1100*cr[3]/cr[2]);const kd=disp.width/F.W;
+  crop.getContext('2d').drawImage(disp,cr[0]*kd,cr[1]*kd,cr[2]*kd,cr[3]*kd,0,0,crop.width,crop.height);return{blob,crop:crop.toDataURL('image/jpeg',0.75)};}};
 function pxAt(R,x,y){const u=Math.round(x*R.K),v=Math.round(y*R.K);if(u<0||v<0||u>=R.W||v>=R.H)return 255;return R.g[v*R.W+u];}
 const RING=(()=>{const a=[];for(const rr of [RB-0.1,RB+0.1])for(let i=0;i<12;i++){const t=i*Math.PI/6;a.push([rr*Math.cos(t),rr*Math.sin(t)]);}return a;})();
 function ringDark(R,x,y,s=1){let t=0;const K=R.K,W=R.W,Hh=R.H,g=R.g;for(const p of RING){const u=Math.round((x+p[0]*s)*K),v=Math.round((y+p[1]*s)*K);t+=(u<0||v<0||u>=W||v>=Hh)?0:255-g[v*W+u];}return t*1.5;}
@@ -1413,8 +1435,8 @@ function analyzeCanvas(cv,ex,hint,fuse){const wantTpl=ex?ex.tpl:null;
   if(ks.length===1){flags.push(/^_+$/.test(pat)?`Không tô mã đề: app dùng mã đề ${ks[0]} (mã duy nhất khớp)`:`Mã đề tô chưa rõ (${pat.replace(/_/g,'·')}): app chọn mã đề ${ks[0]}`);ans.made=ks[0];}}
  // bài chỉ có MỘT mã đề mà học sinh tô mã khác → vẫn chấm theo mã đề duy nhất, ghi chú để giáo viên biết
  if(ex&&ex.keys&&!ex.keys[ans.made]){const ks=Object.keys(ex.keys);if(ks.length===1){flags.push(`Mã đề tô là ${ans.made.replace(/_/g,'·')||'(trống)'}, bài chỉ có mã đề ${ks[0]}: app chấm theo mã ${ks[0]}`);ans.made=ks[0];}}
- let dispC=null;
- return{get disp(){return dispC||(dispC=warpRGB(D,w,h,H,6,F));},tplId,lk,ans,offs,flags,unsure:uu,rs,lv,pxmm,dbg:{p3x:L.p3.map(q=>[0,1,2,3].map(j=>{const o=[];if(j===0)o.push(q.minus);if(q.comma[j])o.push(q.comma[j]);o.push(...q.digits[j]);return o.map(b=>+fx.get(b).toFixed(3)).join(" ")})),T,e0,f0,M,base:Object.fromEntries([...base].map(([k,v])=>[k,+v.toFixed(3)])),raw:L.p1.map(q=>q.map(b=>+fills.get(b).toFixed(3))),raw2:L.p2.map(q=>q.map(r=>r.map(b=>+fills.get(b).toFixed(3)))),p1:L.p1.map(q=>q.map(b=>+fx.get(b).toFixed(3))),p2:L.p2.map(q=>q.map(r=>r.map(b=>+fx.get(b).toFixed(3)))),made:L.made.map(c=>c.map(b=>+fx.get(b).toFixed(3)))}};
+ let dispC=null;const raw={D,w,h,H};
+ return{raw,get disp(){return dispC||(dispC=warpRGB(raw.D,w,h,H,6,F));},tplId,lk,ans,offs,flags,unsure:uu,rs,lv,pxmm,dbg:{p3x:L.p3.map(q=>[0,1,2,3].map(j=>{const o=[];if(j===0)o.push(q.minus);if(q.comma[j])o.push(q.comma[j]);o.push(...q.digits[j]);return o.map(b=>+fx.get(b).toFixed(3)).join(" ")})),T,e0,f0,M,base:Object.fromEntries([...base].map(([k,v])=>[k,+v.toFixed(3)])),raw:L.p1.map(q=>q.map(b=>+fills.get(b).toFixed(3))),raw2:L.p2.map(q=>q.map(r=>r.map(b=>+fills.get(b).toFixed(3)))),p1:L.p1.map(q=>q.map(b=>+fx.get(b).toFixed(3))),p2:L.p2.map(q=>q.map(r=>r.map(b=>+fx.get(b).toFixed(3)))),made:L.made.map(c=>c.map(b=>+fx.get(b).toFixed(3)))}};
 }
 const unsureMsg=u=>`Chưa chắc chắn ở ${u.slice(0,6).join(', ')}${u.length>6?'… ('+u.length+' chỗ)':''}: ô tô mờ, tô chưa kín hoặc tẩy chưa sạch.`;
 
@@ -1477,6 +1499,7 @@ const DB={db:null,mem:null,
  del(store,k){GD.tomb(store,k);if(this.mem){this.mem[store].delete(k);return Promise.resolve();}return this._req(store,'readwrite',st=>st.delete(k));},
  keys(store){if(this.mem)return Promise.resolve([...this.mem[store].keys()]);return this._req(store,'readonly',st=>st.getAllKeys());},
  all(store){if(this.mem)return Promise.resolve([...this.mem[store].values()]);return this._req(store,'readonly',st=>st.getAll());},
+ count(eid){if(this.mem)return Promise.resolve([...this.mem.results.values()].filter(r=>r.examId===eid).length);return this._req('results','readonly',st=>st.index('exam').count(eid));},
  async byExam(eid){if(this.mem)return[...this.mem.results.values()].filter(r=>r.examId===eid);return this._req('results','readonly',st=>st.index('exam').getAll(eid));},
 };
 
@@ -1782,7 +1805,7 @@ function examCard(e,n){const P=esc(JSON.stringify({id:e.id})),PA=esc(JSON.string
   <button class="emore" data-more="${esc(e.id)}" aria-label="Thêm thao tác cho ${esc(e.name)}"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></div>
   <div class="ea"><button class="btn pri" data-go="scan" data-p='${PA}'>${ICON.cam} Chấm bài</button><button class="btn" data-go="results" data-p='${P}'>${ICON.img} Kết quả</button></div></div>`;}
 V.home=async()=>{
- let nb=0;for(const e of S.exams)nb+=(await DB.byExam(e.id)).length;
+ let nb=0;for(const e of S.exams)nb+=await DB.count(e.id);
  return{title:'TKMark',html:`
  ${GD.on()?`<button class="gdchip${GD.st.need?' need':''}" data-go="settings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.3 12 3.5 3.5 0 0 0 6.5 19z"/></svg><span class="gdst">${esc(GD.status())}</span></button>`:''}
  ${DB.mem?'<div class="warnbox">Trình duyệt này không cho lưu dữ liệu lâu dài. Bài chấm chỉ giữ đến khi đóng trang, hãy xuất kết quả trước khi thoát.</div>':''}
@@ -1803,7 +1826,7 @@ V.home=async()=>{
 
 /* ---------- Danh sách bài kiểm tra ---------- */
 V.exams=async()=>{
- const counts={};for(const e of S.exams)counts[e.id]=(await DB.byExam(e.id)).length;
+ const counts={};for(const e of S.exams)counts[e.id]=await DB.count(e.id);
  const list=[...S.exams].sort((a,b)=>(b.created||0)-(a.created||0));
  const cards=list.length?`<div class="sech"><h2>${list.length} bài kiểm tra</h2><button class="btn pri sm" id="exNew">+ Tạo mới</button></div>`+list.map(e=>examCard(e,counts[e.id])).join(''):'';
  return{title:'Danh sách chấm',html:cards||`<div class="empty"><b>Chưa có bài kiểm tra nào</b><span>Mỗi bài kiểm tra là một thư mục riêng chứa đáp án, ảnh bài làm và bảng điểm.</span><button class="btn pri" id="exNew">+ Tạo bài kiểm tra</button><button class="btn" data-go="shuffle">Xáo đề từ file Word / PDF</button><label class="btn" for="fXls" id="fromShuf">Từ file đáp án Excel</label></div>`,
@@ -1953,7 +1976,7 @@ async function doMerge(d,o,delSrc){
  await loadAll();await regradeAll(exById(d.id));return{add,skip,moved:rs.length};}
 V.merge=async(p)=>{
  const d=exById(p.id);if(!d)return{title:'Không tìm thấy',html:'<div class="empty">Bài kiểm tra đã bị xóa.</div>'};
- const others=S.exams.filter(o=>o.id!==d.id),cnt={};for(const o of others)cnt[o.id]=(await DB.byExam(o.id)).length;
+ const others=S.exams.filter(o=>o.id!==d.id),cnt={};for(const o of others)cnt[o.id]=await DB.count(o.id);
  const ok=others.filter(o=>!mergeBlock(d,o)),bad=others.filter(o=>mergeBlock(d,o));
  const row=(o,why)=>`<button class="mi" ${why?'disabled style="opacity:.55"':`data-mg="${esc(o.id)}"`}><span class="ic">${ICON.merge}</span><span class="tx"><b>${esc(o.name)}</b><span>${Object.keys(o.keys).length?Object.keys(o.keys).length+' mã đề: '+Object.keys(o.keys).sort().join(', '):'chưa có đáp án'} · ${cnt[o.id]} bài đã chấm${why?' · <b style="color:var(--err,#b3261e)">'+esc(why)+'</b>':''}</span></span>${why?'':`<span class="chev">${ICON.chev}</span>`}</button>`;
  return{title:'Gộp vào · '+d.name,html:`
@@ -2279,7 +2302,7 @@ V.scan=async(p)=>{
  if(p.auto)window.__autoLive=true;
  const e=exById(p.id);if(session.examId!==e.id)session={examId:e.id,count:0,last:null,ids:[]};
  // nhớ các phiếu đã chấm của bài này (kể cả lần trước) để không lưu trùng khi lỡ quét lại
- session.fps=new Set((await DB.byExam(e.id)).map(r=>fpOf(r.ans)));
+ session.rows=null;session.fps=new Map((await sessRows(e)).map(r=>[fpOf(r.ans),r]));PHOTO.init();
  const nk=Object.keys(e.keys).length;
  return{title:'Chấm bài · '+e.name,html:`
  ${!nk?'<div class="warnbox">Bài kiểm tra chưa có đáp án. Vẫn chụp được, bài sẽ tự có điểm khi bạn nhập đáp án.</div>':''}
@@ -2314,17 +2337,27 @@ async function scanOne(e,file){
  // ô tô quá mờ/lưng chừng: vẫn chấm theo cách đọc rõ nhất, đánh dấu "Cần kiểm tra" (vòng vàng trên ảnh)
  if(A.unsure.length)A.flags.push('Cần kiểm tra: '+A.unsure.slice(0,8).join(', '));
  return saveAnalysis(e,A);}
-async function saveAnalysis(e,A){
- const imgId=uid(),blob=await canvasBlob(A.disp,'image/jpeg',0.8);await DB.put('images',{id:imgId,blob});
- const cr=lay(A.lk).F.crop,crop=document.createElement('canvas');crop.width=1100;crop.height=Math.round(1100*cr[3]/cr[2]);{const kd=A.disp.width/lay(A.lk).F.W;crop.getContext('2d').drawImage(A.disp,cr[0]*kd,cr[1]*kd,cr[2]*kd,cr[3]*kd,0,0,crop.width,crop.height);}
- const res={id:uid(),examId:e.id,time:Date.now(),timeStr:nowStr(),ans:A.ans,offs:A.offs,flags:A.flags||[],unsure:A.unsure||[],rs:A.rs||1,lv:A.lv||0,lk:A.lk,imgId,crop:crop.toDataURL('image/jpeg',0.75)};
+// Danh sách gọn (không kèm ảnh) các bài đã chấm của bài kiểm tra đang quét: dò trùng SBD, trùng phiếu mà không phải nạp lại
+// toàn bộ bài đã chấm cùng ảnh từ bộ nhớ sau mỗi phiếu (càng chấm nhiều càng chậm)
+const liteOf=r=>({id:r.id,ans:r.ans,issues:r.issues||[],score:r.score,name:r.name,nameManual:r.nameManual,nameAI:r.nameAI,cls:r.cls,flags:r.flags,time:r.time,timeStr:r.timeStr,examId:r.examId});
+async function sessRows(e){if(session.examId!==e.id||!session.rows){const L=(await DB.byExam(e.id)).map(liteOf);if(session.examId!==e.id)return L;session.rows=L;}return session.rows;}
+// Có điểm ngay (res), phần ghi vào máy và dựng ảnh chạy tiếp ở nền (done)
+async function beginSave(e,A){
+ const res={id:uid(),examId:e.id,time:Date.now(),timeStr:nowStr(),ans:A.ans,offs:A.offs,flags:A.flags||[],unsure:A.unsure||[],rs:A.rs||1,lv:A.lv||0,lk:A.lk,imgId:uid(),crop:''};
  res.ans.uns=(A.unsure||[]).slice();res.ans.acc=[];
- res.score=grade(e,res.ans);res.name=nameFor(e,res.ans.sbd);res.cls=(stuOf(e,res.ans.sbd)||{}).cls||'';const all=await DB.byExam(e.id);res.issues=issuesOf(e,res,all.concat([res]));
- await DB.put('results',res);
- for(const o of all)if(o.ans.sbd===res.ans.sbd&&!/[_?]/.test(res.ans.sbd)&&!o.issues.includes('Trùng SBD với bài khác')){o.issues.push('Trùng SBD với bài khác');await DB.put('results',o);}
- (session.ids=session.ids||[]).push(res.id);
- return{res};
+ res.score=grade(e,res.ans);res.name=nameFor(e,res.ans.sbd);res.cls=(stuOf(e,res.ans.sbd)||{}).cls||'';
+ const all=await sessRows(e);res.issues=issuesOf(e,res,all.concat([res]));
+ const dup=/[_?]/.test(res.ans.sbd)?[]:all.filter(o=>o.ans.sbd===res.ans.sbd&&!o.issues.includes('Trùng SBD với bài khác'));
+ all.push(liteOf(res));(session.ids=session.ids||[]).push(res.id);const S0=session;
+ const done=(async()=>{
+  // ghi điểm và câu trả lời trước (rất nhanh), rồi mới tới ảnh: app bị tắt giữa chừng cũng không mất điểm
+  try{await DB.put('results',res);}catch(x){S0.ids=S0.ids.filter(i=>i!==res.id);const k=all.findIndex(o=>o.id===res.id);if(k>=0)all.splice(k,1);x.unsaved=true;throw x;}
+  for(const o of dup){o.issues.push('Trùng SBD với bài khác');const f=await DB.get('results',o.id);if(f&&!f.issues.includes('Trùng SBD với bài khác')){f.issues.push('Trùng SBD với bài khác');await DB.put('results',f);}}
+  const ph=await PHOTO.make(A);A.raw.D=null;await DB.put('images',{id:res.imgId,blob:ph.blob});
+  const f=await DB.get('results',res.id);if(f){f.crop=ph.crop;await DB.put('results',f);}res.crop=ph.crop;})();
+ return{res,done};
 }
+async function saveAnalysis(e,A){const{res,done}=await beginSave(e,A);await done;return{res};}
 const critical=i=>/^Mã đề (tô thiếu|tô nhiều|\d+ không có)|^Không tô mã đề$/.test(i);
 function issueHtml(r){const c=r.issues.filter(critical),o=r.issues.filter(i=>!critical(i));return (c.length?`<div class="badbox" role="alert"><b>${c.map(esc).join('<br>')}</b><br>Kiểm tra lại phiếu, hoặc sửa mã đề ở mục Xem / sửa.</div>`:'')+(o.length?`<div class="row">${o.map(i=>`<span class="pill warn">${esc(i)}</span>`).join('')}</div>`:'');}
 function scoreBlock(e,r){const s=r.score;if(!s)return`<div class="warnbox">${esc(r.issues[0]||'Chưa chấm')}</div>`;
@@ -2413,20 +2446,23 @@ async function startLive(e){
  const small=document.createElement('canvas'),sx=small.getContext('2d',{willReadFrequently:true});
  const full=document.createElement('canvas'),fullX=full.getContext('2d',{willReadFrequently:true});
  const nextFrame=()=>new Promise(r=>{let done=false;const go=()=>{if(!done){done=true;r();}};if(video.requestVideoFrameCallback)video.requestVideoFrameCallback(go);setTimeout(go,70);});
- window.__tkLive=true;let running=true,prev=null,stable=0,lost=0,busy=false,needLost=false,lastFp='',recheckAt=0,coolUntil=0,msgUntil=0,lastErrTone=0;
+ window.__tkLive=true;let running=true,prev=null,stable=0,lost=0,busy=false,needLost=false,recheckAt=0,coolUntil=0,msgUntil=0,lastErrTone=0;
  const setSt=(t,cls)=>{if(performance.now()<msgUntil&&!cls)return;st.textContent=t;st.className='lst'+(cls?' '+cls:'');st.style.visibility=t?'':'hidden';};
  const flash=(t,cls,ms)=>{st.textContent=t;st.className='lst '+cls;st.style.visibility='';msgUntil=performance.now()+ms;};
- const stop=async()=>{running=false;window.__tkLive=false;if(GD.dirty)GD.touch();setScanOrientation(false);stream.getTracks().forEach(t=>t.stop());try{wake&&wake.release()}catch(x){}ov.remove();if($('#sOut')&&session.last)showSessionList(e);};
+ const stop=async()=>{running=false;window.__tkLive=false;if(GD.dirty)GD.touch();setScanOrientation(false);stream.getTracks().forEach(t=>t.stop());try{wake&&wake.release()}catch(x){}ov.remove();if(pend.size)await Promise.allSettled([...pend]);if($('#sOut')&&session.last)showSessionList(e);};
  ov.querySelector('#lStop').onclick=stop;
  ov.querySelector('#lShot').onclick=()=>{if(!busy)capture(null,true);};
- let resT=0;const showRes=r=>{const el=ov.querySelector('#lRes');el.hidden=false;clearTimeout(resT);resT=setTimeout(()=>{el.hidden=true;},r.issues.some(critical)?6000:4000);const crit=r.issues.filter(critical);
-  el.innerHTML=`<div class="row"><div class="grow"><b>${esc(dn(r)||rTitle(r))}</b><div class="note num">SBD ${esc(sbdTxt(r))} · Mã đề ${esc(r.ans.made)} · bài thứ ${session.count}</div></div>${r.score?`<div class="score" style="font-size:34px">${fmt(r.score.total)}</div>`:`<div class="score" style="font-size:15px;line-height:1.2;text-align:center">${e.keys&&Object.keys(e.keys).length?`Mã đề ${esc(r.ans.made.replace(/_/g,"·"))}<br>chưa có đáp án`:"Chưa nhập<br>đáp án"}</div>`}</div>${crit.length?`<div class="badbox">${crit.map(esc).join('<br>')}</div>`:''}${r.issues.filter(i=>!critical(i)).slice(0,3).map(i=>`<span class="pill warn">${esc(i)}</span>`).join(' ')}`;
+ // Điểm hiện tối thiểu 4 giây và còn nguyên chừng nào phiếu đó vẫn nằm trước camera
+ let resUntil=0,resRow=null;const resEl=ov.querySelector('#lRes'),hideRes=()=>{resEl.hidden=true;resUntil=0;},keepRes=()=>{if(resRow){if(resEl.hidden)showRes(resRow);resUntil=Math.max(resUntil,performance.now()+1500);}};
+ const pend=new Set();
+ const showRes=(r,old)=>{const el=resEl;resRow=r;el.hidden=false;resUntil=performance.now()+(r.issues.some(critical)?6000:4000);const crit=r.issues.filter(critical);
+  el.innerHTML=`<div class="row"><div class="grow"><b>${esc(dn(r)||rTitle(r))}</b><div class="note num">SBD ${esc(sbdTxt(r))} · Mã đề ${esc(r.ans.made)} · ${old?'đã chấm trước đó':'bài thứ '+session.count}</div></div>${r.score?`<div class="score" style="font-size:34px">${fmt(r.score.total)}</div>`:`<div class="score" style="font-size:15px;line-height:1.2;text-align:center">${e.keys&&Object.keys(e.keys).length?`Mã đề ${esc(r.ans.made.replace(/_/g,"·"))}<br>chưa có đáp án`:"Chưa nhập<br>đáp án"}</div>`}</div>${crit.length?`<div class="badbox">${crit.map(esc).join('<br>')}</div>`:''}${r.issues.filter(i=>!critical(i)).slice(0,3).map(i=>`<span class="pill warn">${esc(i)}</span>`).join(' ')}`;
   ov.querySelector('#lCnt').textContent=session.count+' bài';};
  const geom=m=>{const d=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);const [tl,tr,br,bl]=m;const top=d(tl,tr),bot=d(bl,br),lef=d(tl,bl),rig=d(tr,br);
   let area=0;for(let i=0;i<4;i++){const a=m[i],b=m[(i+1)%4];area+=a[0]*b[1]-b[0]*a[1];}area=Math.abs(area)/2;
   const h=(top+bot)/2,v=(lef+rig)/2,asp=Math.max(h,v)/Math.min(h,v);
   return{area,par:Math.max(top/bot,bot/top,lef/rig,rig/lef),asp};};
- let confirmNext=false,tryAt=0,hist=[],lastKey=null,lostAt=0,errSince=0,silentSince=0,lostSince=0,dupFp=null,dupSince=0,fuse={};
+ let confirmNext=false,tryAt=0,hist=[],lastKey=null,lostAt=0,errSince=0,silentSince=0,lostSince=0,dupFp=null,dupSince=0,fuse={},moved=false,gone=false;
  const capture=async(hintN,force)=>{busy=true;await new Promise(r=>setTimeout(r,0));
   try{const vw=video.videoWidth,vh=video.videoHeight;let k=Math.min(1,1920/Math.max(vw,vh));
    // phiếu đã chiếm gần hết khung hình (độ phân giải dư so với ~5,5 điểm ảnh/mm cần đọc): thu nhỏ ảnh trước khi phân tích → chấm nhanh hơn hẳn trên máy yếu
@@ -2449,13 +2485,17 @@ async function startLive(e){
     coolUntil=now+60;stable=0;busy=false;return;}
    errSince=0;
    const key=ansKey(A.ans,A.unsure),fp=key.join('|');
-   session.fps=session.fps||new Set();
+   session.fps=session.fps||new Map();
    // vẫn là tờ phiếu vừa chấm (chưa rút ra khỏi camera): không chấm lại, kể cả khi một vài ô tô lưng chừng đọc ra khác đi
-   if(!force&&needLost&&keyDiff(key,lastKey)<=2){recheckAt=performance.now()+700;hist=[];busy=false;return;}
+   // (phiếu đã bị rút/che khỏi khung rồi có phiếu đọc ra khác vài ô, mà không có SBD để phân biệt → là bài của học sinh khác, phải chấm)
+   const df=!force&&needLost?keyDiff(key,lastKey):99,noId=e.noSbd||/[_?]/.test(A.ans.sbd);
+   if(df===0||(df<=2&&!(noId&&gone))){recheckAt=performance.now()+(moved?500:2000);moved=gone=false;hist=[];keepRes();busy=false;return;}
    // Phiếu trùng với bài đã chấm trước đó: báo, nhưng nếu giáo viên vẫn giữ phiếu trước camera quá 1 giây thì chấm tiếp
    //(hai học sinh có thể tô giống hệt nhau, hoặc giáo viên muốn chấm lại)
+   // Phiếu có tô đủ SBD mà giống hệt bài đã chấm thì chắc chắn là chính tờ đó: chỉ hiện lại điểm, không lưu thêm bài trùng (muốn chấm lại: bấm "Chụp ngay")
+   if(session.fps.has(fp)&&!force&&!e.noSbd&&!/[_?]/.test(A.ans.sbd)){showRes(session.fps.get(fp),true);lastKey=key;needLost=true;moved=gone=false;recheckAt=performance.now()+1200;flash('Phiếu này đã chấm rồi','ok',1100);hist=[];tryAt=0;busy=false;return;}
    if(session.fps.has(fp)&&!force){const t=performance.now();if(dupFp!==fp){dupFp=fp;dupSince=t;}
-    if(t-dupSince<1000){recheckAt=t+350;coolUntil=t+350;hist=[];flash('Phiếu này đã chấm rồi · giữ yên thêm 1 giây để chấm lại','ok',1100);busy=false;return;}}
+    if(t-dupSince<1000){showRes(session.fps.get(fp),true);recheckAt=t+350;coolUntil=t+350;hist=[];flash('Phiếu này đã chấm rồi · giữ yên thêm 1 giây để chấm lại','ok',1100);busy=false;return;}}
    const now2=performance.now();
    // Chỉ lưu khi hai lần đọc ở hai khung hình KHÁC NHAU (trong 3 lần đọc gần nhất) cho cùng kết quả ở mọi ô đọc chắc chắn
    //→ một khung hình bị nhòe/rung không thể làm ra điểm khác. Ô khoanh vàng ở bất kỳ lần đọc nào đều được khoanh vàng khi lưu
@@ -2463,12 +2503,15 @@ async function startLive(e){
    // Nhiều ô lưng chừng cùng lúc (≥4) là dấu hiệu ảnh chưa ổn (lệch hàng, cong phiếu…) → khi đó bắt buộc hai lần đọc giống hệt nhau từng ô như cũ
    const fpU=fpOf(A.ans)+'|'+A.unsure.join(','),nU=k=>k.filter(x=>x==='~').length;
    if(!force){const m=hist.find(h=>keyDiff(h.key,key)===0&&(nU(h.key)+nU(key)<=3||h.fpU===fpU));hist.unshift({key,fpU,uns:A.unsure.slice()});if(hist.length>3)hist.length=3;
-    if(!m){coolUntil=now2+30;confirmNext=true;if(!tryAt)tryAt=now2;else if(now2-tryAt>1800)flash('Giữ yên điện thoại thêm một chút…','',1000);busy=false;return;}
+    if(!m){if(needLost)hideRes();coolUntil=now2+30;confirmNext=true;if(!tryAt)tryAt=now2;else if(now2-tryAt>1800)flash('Giữ yên điện thoại thêm một chút…','',1000);busy=false;return;}
     for(const u of m.uns)if(!A.unsure.includes(u))A.unsure.push(u);}
    hist=[];tryAt=0;
    if(A.unsure.length)A.flags.push('Cần kiểm tra: '+A.unsure.slice(0,8).join(', '));
    tone([1800],0.04);{const fl=document.createElement('div');fl.className='lflash';ov.appendChild(fl);setTimeout(()=>fl.remove(),260);}
-   fuse={};dupFp=null;const {res}=await saveAnalysis(e,A);session.fps.add(fp);session.count++;session.last=res;lastFp=fp;lastKey=ansKey(A.ans,A.unsure);needLost=true;recheckAt=performance.now()+700;
+   while(pend.size>=3)await Promise.race([...pend]);   // máy quá yếu: đợi bớt ảnh đang ghi để không tràn bộ nhớ
+   fuse={};dupFp=null;const {res,done}=await beginSave(e,A);session.fps.set(fp,res);session.count++;session.last=res;lastKey=ansKey(A.ans,A.unsure);needLost=true;moved=gone=false;recheckAt=performance.now()+1200;
+   const pr=done.catch(x=>{if(x.unsaved){session.count--;session.fps.delete(fp);needLost=false;if(resRow===res)hideRes();ov.querySelector('#lCnt').textContent=session.count+' bài';}console.warn('lưu bài',x);
+     tone([440,300,440],0.15);flash(x.unsaved?`CHƯA LƯU ĐƯỢC bài SBD ${res.ans.sbd}: ${x.name==='QuotaExceededError'?'máy hết bộ nhớ':x.message}. Hãy quét lại phiếu này.`:`Đã lưu điểm SBD ${res.ans.sbd} nhưng không lưu được ảnh (${x.name==='QuotaExceededError'?'máy hết bộ nhớ':x.message}).`,'err',6000);}).finally(()=>pend.delete(pr));pend.add(pr);
    const crit=res.issues.some(critical);
    if(crit){tone([440,300,440],0.15);buzz([200,80,200]);}
    else{tone([880,1320],0.1);buzz(80);}msgUntil=0;setSt('');
@@ -2490,6 +2533,7 @@ async function startLive(e){
  let lastHits=null;
  let vt=-1,vtAt=performance.now();
  const tick=async()=>{if(!running)return;try{
+  if(resUntil&&performance.now()>resUntil)hideRes();
   // camera bị hệ điều hành tạm dừng (hình đứng yên) → phát lại
   if(video.currentTime!==vt){vt=video.currentTime;vtAt=performance.now();}else if(performance.now()-vtAt>2500){vtAt=performance.now();try{await video.play();}catch(x){}}
   if(video.readyState>=2&&!busy){const vw=video.videoWidth,vh=video.videoHeight,W=480,H=Math.round(480*vh/vw);
@@ -2502,17 +2546,20 @@ async function startLive(e){
     const first=!lastHits,mv=lastHits?Math.max(...hit.map((c,i)=>Math.hypot(c.x-lastHits[i].x,c.y-lastHits[i].y))):1e9;lastHits=hit;
     // vừa thấy đủ 4 góc: đọc thử luôn (không chờ thêm một khung hình) – kết quả chỉ được lưu khi lần đọc xác nhận ngay sau đó khớp
     stable=mv<W*0.035?stable+1:(first?1:0);
+    // phiếu vừa chấm xong bị dịch hẳn đi hoặc phiếu khác vào thay: đọc lại ngay, không đợi hết giờ nghỉ
+    if(needLost){if(first||mv>=W*0.035){if(!moved){moved=true;recheckAt=0;}if(!first&&mv>=W*0.1)gone=true;}else if(!moved)keepRes();}
     lostSince=0;lost=0;lostAt=0;setSt('');
     drawGuide(GD,hit);
     if(stable>=1&&now>coolUntil&&(!needLost||now>recheckAt)){const hn=hit.map(c=>[c.x/W,c.y/H,Math.sqrt(c.a)/W]);confirmNext=false;await capture(hn);if(!running)return;
      // lần đọc đầu xong, phiếu vẫn yên: đọc xác nhận ngay trên khung hình kế tiếp (vị trí 4 góc được dò lại chính xác trong lúc phân tích), khỏi chờ thêm một vòng dò góc
      if(confirmNext&&running){confirmNext=false;await nextFrame();if(running)await capture(hn);if(!running)return;}}
    }else{lastHits=null;stable=0;if(n===0){lost++;if(!lostAt)lostAt=now;if(lost>=3&&now-lostAt>=450){needLost=false;dupFp=null;fuse={};hist=[];errSince=0;silentSince=0;}}else{lost=0;lostAt=0;}
-    if(!lostSince)lostSince=now;tryAt=0;if(n>0&&now-lostSince>2000)flash('Đưa cả 4 ô vuông đen vào 4 khung xanh','',700);else setSt('');drawGuide(GD,hit);}
+    if(!lostSince)lostSince=now;if(now-lostSince>=90)gone=true;tryAt=0;if(n>0&&now-lostSince>2000)flash('Đưa cả 4 ô vuông đen vào 4 khung xanh','',700);else setSt('');drawGuide(GD,hit);}
   }
   }catch(err){busy=false;stable=0;}
   // luôn hẹn lần quét tiếp theo, kể cả khi có lỗi bất ngờ (trước đây lỗi làm vòng quét dừng hẳn)
-  if(running)setTimeout(tick,30);};
+  // đợi khung hình MỚI của camera rồi mới dò tiếp (không dò lại khung cũ), đỡ nóng máy
+  if(running){await nextFrame();setTimeout(tick,8);}};
  setTimeout(tick,300);
 }
 
@@ -3683,7 +3730,7 @@ document.addEventListener('click',ev=>{const el=ev.target.closest('[data-view]')
 function resRow(e,r){const s=r.score,crit=r.issues.filter(critical),soft=r.issues.length-crit.length;
  const line=s?[e.n1?`P1: ${s.p1c}/${e.n1} = ${fmt(s.s1)}`:'',e.n2?`P2: ${fmt(s.s2)}`:'',e.n3?`P3: ${s.p3c}/${e.n3} = ${fmt(s.s3)}`:''].filter(Boolean).join(' | '):'Chưa có đáp án mã đề này';
  return`<button class="res" data-view='${esc(JSON.stringify({id:e.id,rid:r.id}))}'>
-  <span class="rl"><span class="rpl num">${esc(line)}</span><span class="rimg"><img src="${r.crop}" alt="Họ tên trên phiếu ${esc(dn(r)||rTitle(r))}"></span>
+  <span class="rl"><span class="rpl num">${esc(line)}</span><span class="rimg"><img src="${r.crop||'data:,'}" alt="Họ tên trên phiếu ${esc(dn(r)||rTitle(r))}"></span>
   ${crit.length||soft?`<span class="ris">${crit.map(i=>`<span class="pill bad">${esc(i)}</span>`).join('')}${soft?`<span class="pill warn">${soft>1?soft+' điều cần xem':esc(r.issues.find(i=>!critical(i)).replace(/^Cần kiểm tra: /,'Xem lại: '))}</span>`:''}</span>`:''}</span>
   <span class="rr num">${dn(r)?`<span class="rn">${esc(dn(r))}</span>`:''}<span>SBD: <b>${esc(/^\d+$/.test(r.ans.sbd)?r.ans.sbd:'——')}</b></span><span>Mã đề: <b>${esc(r.ans.made)}</b></span><span class="rp ${s?(s.total>=(e.scale10?10:examMax(e))/2?'hi':''):'na'}">Điểm: <b>${s?fmt(s.total):'–'}</b></span></span></button>`;}
 async function showSessionList(e){const out=$('#sOut');if(!out)return;const ids=(session.ids||[]).slice().reverse();const rs=[];
