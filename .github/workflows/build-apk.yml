@@ -1,4 +1,4 @@
-name: Build APK Cham Thi (TKMark)
+name: Build APK Cham Thi (ChamthiTK)
 
 on:
   push:
@@ -45,8 +45,9 @@ jobs:
           mkdir -p out
           cp build.log out/build-log.txt || echo "không có log" > out/build-log.txt
           if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
-            cp android/app/build/outputs/apk/release/app-release.apk out/TKMark.apk
-            cp out/TKMark.apk out/ChamThi.apk  # giữ tên cũ cho máy đã cài bản trước
+            cp android/app/build/outputs/apk/release/app-release.apk out/ChamthiTK.apk
+            cp out/ChamthiTK.apk out/TKMark.apk   # giữ các tên cũ cho máy đã cài và link đã chia sẻ
+            cp out/ChamthiTK.apk out/ChamThi.apk
             cp android/native-version.txt out/version.txt
             echo "THANH CONG - ban build so ${{ github.run_number }} - $(date -u)" > out/TRANG-THAI.txt
           else
@@ -64,5 +65,5 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: TKMark-apk
+          name: ChamthiTK-apk
           path: android/app/build/outputs/apk/release/app-release.apk
