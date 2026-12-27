@@ -4008,7 +4008,7 @@ V.settings=async()=>({title:'Cài đặt & sao lưu',html:`
  <div class="row"><input type="range" id="tR" min="20" max="60" step="1" value="${Math.round(settingT()*100)}" class="grow" style="accent-color:var(--accent)"><b class="num" id="tV" style="width:32px">${Math.round(settingT()*100)}</b></div>
  <div class="note">Thay đổi này áp dụng cho các bài quét sau.</div></div>
  <div class="card"><h3>Bộ nhớ</h3><div class="note num" id="stInfo">Đang tính…</div></div>
- <div class="card"><h3>Phiên bản</h3>${BRAND('TK là Thanh Khê · Mark là chấm điểm')}<div class="note num" style="margin-top:10px">ChamthiTK · bản web ${BUILD}${window.AndroidBridge?' · trong app Android':''}</div></div>
+ <div class="card"><h3>Phiên bản</h3>${BRAND('Chấm trắc nghiệm · TK là Thanh Khê')}<div class="note num" style="margin-top:10px">ChamthiTK · bản web ${BUILD}${window.AndroidBridge?' · trong app Android':''}</div></div>
  ${gdCard()}
  <div class="card"><h3>Sao lưu dữ liệu</h3><div class="note">Dữ liệu (bài kiểm tra, đáp án, lớp, ảnh bài làm) lưu trong bộ nhớ của trình duyệt trên máy này${GD.on()?' và được đồng bộ lên Google Drive':''}. Xóa dữ liệu trình duyệt sẽ mất hết, nên hãy sao lưu định kỳ hoặc sau mỗi đợt chấm.</div><div class="note">Muốn đưa dữ liệu sang máy khác, dùng <a href="#" id="goPx"><b>Chuyển dữ liệu giữa các máy</b></a> (nhập mã 6 số, không cần tải file). Trên app Android, có thể bấm vào tệp sao lưu trong Zalo rồi chọn <b>Mở bằng ChamthiTK</b>.</div>
  <div class="row"><button class="btn pri grow" id="bk">${ICON.exp} Tải bản sao lưu</button><label class="btn grow" for="fBak" id="rs" role="button">Khôi phục từ bản sao lưu</label></div><div class="note" id="bkP"></div></div>`,
